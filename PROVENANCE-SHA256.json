@@ -1,0 +1,159 @@
+{
+  "product": "SKADI Assistant",
+  "version": "2.4.0",
+  "official_release_date": "2026-12-27",
+  "generated_at_utc": "2026-12-26T17:32:37Z",
+  "repository": "https://github.com/WStratos1101/SKADI",
+  "rights_holder": "Wstratos & Nguyen Gia Bao",
+  "copyright": "\u00a9 2026 Wstratos & Nguyen Gia Bao. All rights reserved.",
+  "copyright_vi": "B\u1ea3n quy\u1ec1n thu\u1ed9c v\u1ec1 Wstratos v\u00e0 Nguy\u1ec5n Gia B\u1ea3o.",
+  "license": "Proprietary (All Rights Reserved \u2014 LICENSE-SKADI)",
+  "file_count": 0,
+  "files": {
+    ".gitignore": {
+      "bytes": 65,
+      "sha256": "998b216feafb4fa6099c5d7a75bda7485fc9688d13a873ec25e7af886e90a960"
+    },
+    "COPYRIGHT.md": {
+      "bytes": 4662,
+      "sha256": "e2ce34218f941b9fa043c17b9ffe124bc8cf2300c9d50bb049a33f69a56ccfa4"
+    },
+    "LICENSE": {
+      "bytes": 5067,
+      "sha256": "fa4c4b0c3c10cd03092f9098551372fddb8f327c7e65005d670b555a49ab14f9"
+    },
+    "LICENSE-SKADI": {
+      "bytes": 5067,
+      "sha256": "fa4c4b0c3c10cd03092f9098551372fddb8f327c7e65005d670b555a49ab14f9"
+    },
+    "README.md": {
+      "bytes": 6008,
+      "sha256": "639982ad1bb3362623306b4ed44e1e67ed29e2fb9c81780c2b5d26f7045da396"
+    },
+    "SKADI_GUIDE.md": {
+      "bytes": 6110,
+      "sha256": "ef81205727b205d84a7c7671be17394ed2698f2d9492c2429ace00d27299244d"
+    },
+    "MacSkua.PacketPoC/CliOptions.cs": {
+      "bytes": 5676,
+      "sha256": "6dc23e67695823b0e15015f7d50fab7e017be5b197e4d4cab1fb78f7e8c3c5d7"
+    },
+    "MacSkua.PacketPoC/MacSkua.PacketPoC.csproj": {
+      "bytes": 918,
+      "sha256": "2e0fc416b23e7bb800e0463c3f0b1b17cb0bd84fe94e159a2b3fc29b1e48b1f3"
+    },
+    "MacSkua.PacketPoC/Program.cs": {
+      "bytes": 6361,
+      "sha256": "24b8a131ebc742850fe26d4c993ef373be2693d7bd75ff9f6512c37926c3f069"
+    },
+    "MacSkua.PacketPoC/Actions/AqwActions.cs": {
+      "bytes": 16967,
+      "sha256": "d635154288ce65465ba9fe1266cf43bc8d405f013ab35ca454f51ecdee613ad8"
+    },
+    "MacSkua.PacketPoC/Protocol/AqwHttpClient.cs": {
+      "bytes": 8330,
+      "sha256": "528b7725e019eed49d00e15b630ddbb376f3c4b772b094df0856acd9437426f5"
+    },
+    "MacSkua.PacketPoC/Protocol/AqwPacketCodec.cs": {
+      "bytes": 5787,
+      "sha256": "b5dd2b73ca21bfc348b6b9ab198f5a66e4a5c59c40faecd11acd5304c5596d70"
+    },
+    "MacSkua.PacketPoC/Protocol/PacketLogger.cs": {
+      "bytes": 4747,
+      "sha256": "1da847d8ce58ba1195ebaacac99f2a13f7dac3fdbb9ce47256ec3098f614f26e"
+    },
+    "MacSkua.PacketPoC/Protocol/SmartFoxClient.cs": {
+      "bytes": 11377,
+      "sha256": "322328b8d364948049d122e35deac85e7edaab29e336ef3591c5b620a58d6fe7"
+    },
+    "MacSkua.PacketPoC/Runner/RawTcpSessionRunner.cs": {
+      "bytes": 27762,
+      "sha256": "59b5af2df17a12a7756d9b10fab669d164461cb6b9b3c55541d174b1c8781c4c"
+    },
+    "MacSkua.PacketPoC/Skills/AdvancedSkillCatalog.cs": {
+      "bytes": 7249,
+      "sha256": "0ecf0a376f9e97aebb5adf4dbd6e5767d509e43a820915db903a89626abb5b30"
+    },
+    "MacSkua.PacketPoC/State/GameState.cs": {
+      "bytes": 7405,
+      "sha256": "e2e63df6ee810cc9ef8c8b4549b7c3d6f65bab301973ff9a70733b6571bb64c4"
+    },
+    "MacSkua.PacketPoC/State/GameStateUpdater.cs": {
+      "bytes": 32317,
+      "sha256": "f153bd4ecd30f24c19554bce6ef27803ed2da573559460c7abe9a9b468abfd88"
+    },
+    "MacSkua.PacketPoC/Testing/BotSimulationTest.cs": {
+      "bytes": 43014,
+      "sha256": "67052d7d5333f0c7dc60de3904d38851cc939f113b298a322dcb0f268fa85abc"
+    },
+    "MacSkua.PacketPoC/Testing/LocalSelfTest.cs": {
+      "bytes": 10263,
+      "sha256": "73ed64a882e2732e8fc924766db56f4eff87ed4177447621ddd7daae052e4ea1"
+    },
+    "MacSkua.PacketPoC/Ultra/SkadiBotRunner.cs": {
+      "bytes": 26672,
+      "sha256": "9184462d6105f19aabce6bbe5c032e35b7e8927f016f1c4287af7207eb434a39"
+    },
+    "MacSkua.PacketPoC/Ultra/SkuaScriptProfile.cs": {
+      "bytes": 28643,
+      "sha256": "af037ee14ee8dbc6ad68d700e8749a7c49f403ee809c4b034745f6da57bf0df8"
+    },
+    "MacSkua.PacketPoC/Ultra/SkuaSyncCoordinator.cs": {
+      "bytes": 23421,
+      "sha256": "46513a7046587c812f38278823bfdb232708746b9e7db4cc0c058c932e9ef272"
+    },
+    "MacSkua.PacketPoC/Ultra/SyncFileBridge.cs": {
+      "bytes": 3725,
+      "sha256": "8aa608bae0201495c28ffc4743f0ce5a5cb4ae88830fe73eda6f8220d28fdcc9"
+    },
+    "MacSkua.PacketPoC/Ultra/UltraSpeakerHybridRunner.cs": {
+      "bytes": 8938,
+      "sha256": "9a69458e455eb282f1faa7da2c9e740796ede357857fe398974e38c66ee4ccb2"
+    },
+    "src/Skua.App.Avalonia/Assets/skadi-icon.png": {
+      "bytes": 9250,
+      "sha256": "3d0d9d655527d89d486245f3cbf7a859c660e6d5c8ba47c72be8ce85ef942480"
+    },
+    "src/Skua.App.Avalonia/Flash/RawTcpFlashUtil.cs": {
+      "bytes": 152399,
+      "sha256": "0e7649a4582c5a1b28494afc4200c8fdca1f0a6694ab675a02bcedc47360bef7"
+    },
+    "src/Skua.App.Avalonia/Models/SkadiSettings.cs": {
+      "bytes": 8590,
+      "sha256": "4ff84c28fd9b4ed198199042f2a8c90f1b8e7dd99f18bb7aaca6d596f94338da"
+    },
+    "src/Skua.App.Avalonia/Services/IUltraBossStrategy.cs": {
+      "bytes": 1931,
+      "sha256": "1ca13c45e87a9e179453868cb2893cab82ade2680afc6147bb9ea24b753b6917"
+    },
+    "src/Skua.App.Avalonia/Services/SkadiAssistEngine.cs": {
+      "bytes": 42763,
+      "sha256": "8fb954596954dd5d0a4e8e16f14e4d7b44ecb191850bd244745ec38d555ed871"
+    },
+    "src/Skua.App.Avalonia/Services/SkadiAuraSkillCatalog.cs": {
+      "bytes": 15826,
+      "sha256": "08a3bdc056a1af6a5703e86e7eed484b8e83c1813af7245977d01ae4cc6ac0b9"
+    },
+    "src/Skua.App.Avalonia/Services/SkadiUltraAssist.cs": {
+      "bytes": 37475,
+      "sha256": "7faebda51e0c64ae4ec02c73bb9b0d2cb50cd25c9fa219d8712911e7f37de71a"
+    },
+    "src/Skua.App.Avalonia/Services/UltraSpeakerStrategy.cs": {
+      "bytes": 13373,
+      "sha256": "3a35011b019a43bce5450f942bbf24b742417bdc17f42bd012347e3ef48759ac"
+    },
+    "src/Skua.App.Avalonia/Views/RawTcpRunnerWindow.axaml": {
+      "bytes": 29338,
+      "sha256": "5f95f4510955322ceea052a81c961b3de406a563bdf7fbe27afeafd0153332c3"
+    },
+    "src/Skua.App.Avalonia/Views/RawTcpRunnerWindow.axaml.cs": {
+      "bytes": 76978,
+      "sha256": "eb8845fcc435638d83421576a48caf87c59c7fb3e218b189cdf031f748e3efd8"
+    },
+    "src/Skua.App.Avalonia/Views/RawTcpSlotItem.cs": {
+      "bytes": 5888,
+      "sha256": "84c83fcf10da1d5e3d44952aa4d2ed3f0e71ccc3ddd790af841856f3444b1e13"
+    }
+  },
+  "sha256": {}
+}

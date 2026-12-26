@@ -1,0 +1,97 @@
+SKADI ASSISTANT v2.4 — PROPRIETARY LICENSE (ALL RIGHTS RESERVED)
+GIẤY PHÉP ĐỘC QUYỀN — BẢO LƯU MỌI QUYỀN
+
+© 2026 Wstratos & Nguyen Gia Bao. All rights reserved.
+Bản quyền thuộc về Wstratos và Nguyễn Gia Bảo.
+
+Version / Phiên bản: 2.4.0
+Official Release Date / Ngày phát hành chính thức: 2026-12-27 (UTC+7)
+Canonical Repository: https://github.com/WStratos1101/SKADI
+
+====================================================================
+ENGLISH
+====================================================================
+
+1. Scope of Proprietary Rights
+This license applies exclusively to SKADI Assistant, including its source code,
+architecture, Raw TCP protocol engine, Ultra assist strategies, optimization
+logic, aura/skill catalogs, configuration schemas, user interface components,
+visual assets, and companion documentation within this repository:
+
+  - MacSkua.PacketPoC/
+  - src/Skua.App.Avalonia/Assets/skadi-icon.png
+  - src/Skua.App.Avalonia/Flash/RawTcpFlashUtil.cs
+  - src/Skua.App.Avalonia/Models/SkadiSettings.cs
+  - src/Skua.App.Avalonia/Services/IUltraBossStrategy.cs
+  - src/Skua.App.Avalonia/Services/SkadiAssistEngine.cs
+  - src/Skua.App.Avalonia/Services/SkadiAuraSkillCatalog.cs
+  - src/Skua.App.Avalonia/Services/SkadiUltraAssist.cs
+  - src/Skua.App.Avalonia/Services/UltraSpeakerStrategy.cs
+  - src/Skua.App.Avalonia/Views/RawTcpRunnerWindow.axaml
+  - src/Skua.App.Avalonia/Views/RawTcpRunnerWindow.axaml.cs
+  - src/Skua.App.Avalonia/Views/RawTcpSlotItem.cs
+  - SKADI_GUIDE.md
+  - Skadi-specific integration code and configuration presets created by
+    Wstratos & Nguyen Gia Bao.
+
+(Any third-party names or character references used solely for naming
+inspiration — such as Skadi / Seaborn from Arknights — remain the property of
+their respective owners.)
+
+2. Grant of Personal Use License
+Permission is granted solely to download, inspect for educational study, and
+run unmodified official release builds of MacSkua containing SKADI Assistant
+for personal, non-commercial use.
+
+3. Restrictions
+Except as expressly permitted by applicable law or with prior written consent
+from the rights holders (Wstratos & Nguyen Gia Bao), you may NOT:
+  - Copy, reproduce, or republish SKADI Assistant source code, binaries, or
+    documentation in whole or in part.
+  - Modify, adapt, translate, or create derivative works based on SKADI
+    Assistant for redistribution.
+  - Redistribute, sublicense, sell, rent, lease, or offer SKADI Assistant as a
+    hosted or commercial service.
+  - Reverse engineer, decompile, disassemble, or extract proprietary logic,
+    configurations, or optimization routines from SKADI Assistant builds.
+  - Remove, alter, or obscure any copyright or ownership notices.
+
+4. Separation from Open-Source Components
+SKADI Assistant operates solely in the .NET host layer and does NOT link into
+MacSkuaPlayer (GPL-3.0). It is explicitly excluded from the MIT License in
+MacSkua's `LICENSE`, which continues to apply strictly to upstream and
+MIT-licensed derived components of MacSkua (see `COPYRIGHT.md`).
+
+5. Disclaimer of Warranty
+SKADI Assistant is provided "AS IS", without warranty of any kind, express or
+implied. In no event shall the rights holders be liable for any claim, damages,
+account actions, or other liability arising from the use of this software.
+
+====================================================================
+TIẾNG VIỆT (BẢN DỊCH THAM KHẢO — BẢN TIẾNG ANH CÓ GIÁ TRỊ PHÁP LÝ)
+====================================================================
+
+1. Phạm vi quyền sở hữu
+Giấy phép này áp dụng riêng cho SKADI Assistant (mã nguồn, kiến trúc Raw TCP,
+chiến lược hỗ trợ Ultra, logic tối ưu, danh mục aura/kỹ năng, cấu hình, giao
+diện, tài nguyên hình ảnh và tài liệu đi kèm thuộc danh sách trên).
+
+2. Quyền sử dụng cá nhân
+Người dùng chỉ được phép tải xuống, xem để nghiên cứu học tập và chạy bản phát
+hành chính thức nguyên bản của MacSkua có tích hợp SKADI Assistant cho mục đích
+cá nhân, phi thương mại.
+
+3. Các hành vi bị nghiêm cấm
+Trừ khi có sự đồng ý trước bằng văn bản từ chủ sở hữu quyền (Wstratos và
+Nguyễn Gia Bảo), nghiêm cấm sao chép, phân phối lại, chỉnh sửa để phát hành lại,
+cho thuê/bán/thương mại hóa, dịch ngược trích xuất logic độc quyền, hoặc xóa bỏ
+thông báo bản quyền.
+
+4. Tách biệt với thành phần mã nguồn mở
+SKADI Assistant chỉ vận hành trên tầng .NET host, không liên kết vào
+MacSkuaPlayer (GPL-3.0) và bị loại trừ rõ ràng khỏi giấy phép MIT của MacSkua.
+
+5. Miễn trừ bảo đảm
+Phần mềm được cung cấp nguyên trạng ("AS IS"), không kèm bất kỳ bảo đảm nào.
+Chủ sở hữu quyền không chịu trách nhiệm đối với mọi rủi ro, thiệt hại hoặc tác
+động tài khoản phát sinh từ việc sử dụng phần mềm.
