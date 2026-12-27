@@ -2,52 +2,68 @@
   copyright: © 2026 Wstratos & Nguyen Gia Bao. All rights reserved.
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
-  version: 2.4.0
-  official_release_date: 2026-12-27
-  license: Proprietary (All Rights Reserved — LICENSE)
+  partnership: MacSkua x SKADI Assistant
+  version: 2.5.0
+  official_release_date: 2026-12-28
+  license: Proprietary (All Rights Reserved - LICENSE)
 -->
 
-# SKADI Assistant v2.4
+# SKADI Assistant v2.5.0
 
 > [Tiếng Việt](#tiếng-việt) | [English](#english)
 
-Repository mã nguồn chính thức và mốc ghi nhận ngày phát hành của **SKADI Assistant v2.4** (`v2.4.0` — **2026-12-27**).
+Repository mã nguồn chính thức và mốc ghi nhận phát hành của SKADI Assistant `v2.5.0` (2026-12-28).
 
 ---
 
 <a id="tiếng-việt"></a>
 ## Tiếng Việt
 
-### Giới thiệu về SKADI Assistant
-**SKADI Assistant** là hệ thống điều khiển tài khoản đồng hành siêu nhẹ được phát triển riêng để chạy song song tối đa **7 tài khoản** ngay cạnh cửa sổ chính của [MacSkua](https://github.com/WStratos1101/MacSkua). Hệ thống hỗ trợ cả 2 hướng sử dụng:
-- **Bot (.cs):** Nạp và chạy chung kịch bản Skua `.cs` theo đội hình (farm nhóm, nhiệm vụ, đánh boss Ultra).
-- **Assistant:** Tự động đi theo đội trưởng (`Follow` / `Leech`), hỗ trợ đánh quái, hồi máu, quản lý kỹ năng/aura và chế độ **Ultra** chuyên biệt (`SkadiUltraAssist`).
+### Giới thiệu
+SKADI Assistant là mô-đun điều khiển tài khoản đồng hành siêu nhẹ, chạy tối đa 7 tài khoản qua Raw TCP ngay cạnh cửa sổ chính của [MacSkua](https://github.com/WStratos1101/MacSkua) theo mô hình hợp tác MacSkua x SKADI Assistant.
+
+Điểm mới ở bản 2.5.0:
+- Tách thành assembly độc lập `MacSkua.Skadi.dll` (khoảng 398 KB), nạp động qua cầu nối `ISkadiHost` / `ISkadiModule` của MacSkua.
+- Tách bạch hoàn toàn mã nguồn, giấy phép và metadata bản quyền giữa MacSkua (MIT) và SKADI Assistant (Proprietary, All Rights Reserved).
+- Hỗ trợ chạy cả kịch bản `.cs` lẫn `.gbot` (thông qua lõi `.gbot` pure C# của Skua.Core, không cần Roslyn).
+- Hỗ trợ chế độ Ultra (`SkadiUltraAssist` và giao diện `IUltraBossStrategy`) bên cạnh hai chế độ `Follow` và `Leech`.
+- Đóng gói sẵn trong các bản phát hành chính thức của MacSkua (`Modules/SKADI/MacSkua.Skadi.dll`) trên Apple Silicon, Intel và bản test local.
 
 ### Raw TCP là gì và vì sao lại nhẹ?
-Thông thường, mỗi tài khoản AQW phải mở một trình phát Flash/Ruffle đầy đủ để tải SWF, vẽ đồ họa, chạy animation và giữ vòng lặp hình ảnh — tốn nhiều RAM và GPU.
+Thông thường, mỗi tài khoản AQW phải mở một trình phát Flash/Ruffle đầy đủ để tải SWF, vẽ đồ họa và chạy animation, tốn nhiều RAM và GPU.
 
-**Raw TCP** bỏ qua hoàn toàn tầng đồ họa (`game.swf` / Ruffle / Metal) và **kết nối trực tiếp tới SmartFoxServer của AQW qua socket TCP** để gửi/nhận gói tin giao thức gốc (`verChk`, `login`, `firstJoin`, `gar`, `ct`, `anims`, `aura`...):
-- **0% GPU** cho mỗi tài khoản SKADI (không dựng khung hình, không render hiệu ứng).
-- **Tiết kiệm RAM/CPU rõ rệt**, phù hợp chạy 4–7 tài khoản đồng thời trên máy **8 GB RAM** mà quạt máy vẫn êm.
-- **Đầy đủ lõi `Skua.Core`** (`RawTcpFlashUtil`): vẫn biên dịch và thực thi script C#, theo dõi HP/MP/aura/cooldown/inventory và phản hồi mechanic thời gian thực.
+Raw TCP bỏ qua toàn bộ tầng đồ họa (`game.swf` / Ruffle / Metal) và kết nối trực tiếp tới SmartFoxServer của AQW qua socket TCP để trao đổi gói tin giao thức gốc (`verChk`, `login`, `firstJoin`, `gar`, `ct`, `anims`, `aura`):
+- 0% GPU cho mỗi tài khoản SKADI.
+- Tiết kiệm RAM và CPU rõ rệt, phù hợp chạy 4-7 tài khoản đồng thời trên máy 8 GB RAM.
+- Giữ tương thích lõi `Skua.Core` (`RawTcpFlashUtil`) để chạy script `.cs`, `.gbot`, theo dõi HP/MP/aura/cooldown/inventory và phản hồi mechanic thời gian thực.
 
 ### Dành cho người chơi
-Bạn **không cần** tự build từ repository này. Bản build chính thức của **SKADI Assistant v2.4** đã được đóng gói sẵn trong các bản phát hành của [MacSkua](https://github.com/WStratos1101/MacSkua) — tải một lần là dùng được ngay.
+Bạn không cần tự build từ repository này. Bản build chính thức của SKADI Assistant `v2.5.0` đã được đóng gói sẵn trong các bản phát hành `MacSkua 2.5.0` (`.dmg` / `.zip`) tại [MacSkua](https://github.com/WStratos1101/MacSkua). Mở app và bấm nút `SKADI` là dùng ngay.
+
+Nếu dùng bản tự build từ source code public MIT của MacSkua, có thể đặt file `MacSkua.Skadi.dll` vào `~/Library/Application Support/MacSkua/Modules/SKADI/` để app nạp động.
 
 Hướng dẫn sử dụng chi tiết: [SKADI_GUIDE.md](SKADI_GUIDE.md).
 
-### Thành phần chính trong repo
-- `MacSkua.PacketPoC/` — Console PoC giao tiếp SmartFoxServer Raw TCP (HTTP auth, handshake, log gói tin, state).
-- `src/Skua.App.Avalonia/` — Các mô-đun SKADI chạy trên tầng `.NET` host:
-  - `Flash/RawTcpFlashUtil.cs` — Cầu nối gói tin Raw TCP, combat, cooldown, aura và inventory.
-  - `Services/SkadiAssistEngine.cs` — Động cơ Follow / Leech / hỗ trợ đánh và né phản công.
-  - `Services/SkadiUltraAssist.cs`, `IUltraBossStrategy.cs`, `UltraSpeakerStrategy.cs` — Lõi phụ điều phối chế độ Ultra có khả năng mở rộng theo từng boss.
-  - `Services/SkadiAuraSkillCatalog.cs` — Bộ preset kỹ năng theo aura/class.
-  - `Models/SkadiSettings.cs` & `Views/RawTcpRunnerWindow.axaml/.cs` — Schema cấu hình và giao diện điều khiển đội hình.
+### Kiến trúc mô-đun
+- `src/SKADI/MacSkua.Skadi.csproj`: project độc lập xuất `MacSkua.Skadi.dll` kèm metadata bản quyền độc quyền.
+- `src/SKADI/SkadiModuleEntry.cs`: entry point duy nhất triển khai `ISkadiModule`.
+- `src/SKADI/Flash/`: lõi mạng Raw TCP SmartFoxServer và giao thức HTTP auth.
+- `src/SKADI/Services/`: động cơ `SkadiAssistEngine`, catalog aura/skill và lõi Ultra (`SkadiUltraAssist`, `UltraSpeakerStrategy`).
+- `src/SKADI/Views/`: cửa sổ điều khiển đội hình tối đa 7 tài khoản và khung log.
+
+### Lịch sử phát hành
+Mốc thời gian được đối chiếu trực tiếp từ trang Releases của [MacSkua](https://github.com/WStratos1101/MacSkua/releases) và repository độc lập [SKADI](https://github.com/WStratos1101/SKADI/releases) (quy đổi theo giờ Việt Nam UTC+7):
+
+| Phiên bản SKADI | Bản MacSkua đi kèm | Ngày phát hành (UTC+7) | Ghi chú |
+| --- | --- | --- | --- |
+| `v2.2.0` | `MacSkua v2.2.0` | `2026-12-24` | Tích hợp lần đầu SKADI Assistant (Raw TCP, 0% GPU) |
+| `v2.3.0` | `MacSkua v2.3.0` | `2026-12-25` | Đồng bộ quest Leader, sửa lỗi `world.uoTree` và vòng lặp `AlwaysGoto` |
+| `v2.4.0` | `MacSkua v2.4.0` | `2026-12-26` (trên MacSkua), `2026-12-27` (repo SKADI độc lập) | Tách rõ chế độ `Bot (.cs)` và `Assistant`, công bố giấy phép độc quyền `LICENSE-SKADI` |
+| `v2.5.0` | `MacSkua v2.5.0` | `2026-12-28` | Tách thành module độc lập `MacSkua.Skadi.dll` (MacSkua x SKADI Assistant), hỗ trợ `.gbot` và `SkadiUltraAssist` |
 
 ### Bản quyền & Giấy phép
-- **Giấy phép:** Độc quyền — Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).
-- **Không** thuộc giấy phép MIT hay GPL-3.0.
+- Giấy phép: Độc quyền, Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).
+- Không thuộc giấy phép MIT của MacSkua hay GPL-3.0 của `MacSkuaPlayer`.
 - `Bản quyền thuộc về Wstratos và Nguyễn Gia Bảo.`
 
 ---
@@ -55,29 +71,49 @@ Hướng dẫn sử dụng chi tiết: [SKADI_GUIDE.md](SKADI_GUIDE.md).
 <a id="english"></a>
 ## English
 
-### About SKADI Assistant
-**SKADI Assistant** is a lightweight companion automation engine designed to run up to **7 accounts** alongside the main [MacSkua](https://github.com/WStratos1101/MacSkua) window. It supports two independent workflows:
-- **Bot (.cs):** Loads and runs shared Skua `.cs` scripts across the squad (group farming, quests, Ultra bosses).
-- **Assistant:** Follows a chosen Leader (`Follow` / `Leech`) with combat support, healing, aura-aware skills, and a dedicated **Ultra** orchestration core (`SkadiUltraAssist`).
+### Overview
+SKADI Assistant is a lightweight Raw TCP companion automation module designed to run up to 7 accounts alongside [MacSkua](https://github.com/WStratos1101/MacSkua) under the MacSkua x SKADI Assistant partnership.
+
+Highlights in v2.5.0:
+- Separated into an independent binary module (`MacSkua.Skadi.dll`, ~398 KB), loaded dynamically through the minimal MIT host bridge (`ISkadiHost` / `ISkadiModule`).
+- Clean legal and technical separation between MacSkua (MIT) and SKADI Assistant (Proprietary, All Rights Reserved).
+- Supports both `.cs` scripts and `.gbot` scripts (via Skua.Core's pure C# `.gbot` engine, zero Roslyn).
+- Includes Ultra mode (`SkadiUltraAssist` and extensible `IUltraBossStrategy`) alongside `Follow` and `Leech`.
+- Bundled out of the box inside official MacSkua release builds (`Modules/SKADI/MacSkua.Skadi.dll`) for Apple Silicon, Intel, and local test builds.
 
 ### What is Raw TCP and why is it lightweight?
-Normally, each AQW account runs a full Flash/Ruffle player to load SWF assets, draw graphics, and run frame loops — consuming significant GPU and RAM.
+Normally, each AQW account runs a full Flash/Ruffle player to load SWF assets, draw graphics, and run frame loops, consuming significant GPU and RAM.
 
-**Raw TCP** bypasses the graphics stack (`game.swf` / Ruffle / Metal) and **connects directly to AQW's SmartFoxServer over a raw TCP socket**, exchanging native protocol packets (`verChk`, `login`, `firstJoin`, `gar`, `ct`, `anims`, `aura`, etc.):
-- **0% GPU** per SKADI account (no rendering pipeline or frame drawing).
-- **Lower RAM and CPU footprint**, practical for running 4–7 accounts concurrently on **8 GB RAM** hardware.
-- **Full `Skua.Core` compatibility** (`RawTcpFlashUtil`): tracks HP/MP/auras/cooldowns/inventory and executes C# scripts directly over TCP.
+Raw TCP bypasses the graphics stack (`game.swf` / Ruffle / Metal) and connects directly to AQW's SmartFoxServer over a raw TCP socket, exchanging native protocol packets (`verChk`, `login`, `firstJoin`, `gar`, `ct`, `anims`, `aura`):
+- 0% GPU per SKADI account.
+- Lower RAM and CPU footprint, practical for running 4-7 accounts concurrently on 8 GB RAM hardware.
+- Full `Skua.Core` compatibility (`RawTcpFlashUtil`) for `.cs` and `.gbot` scripts, HP/MP/auras/cooldowns/inventory tracking, and real-time mechanics.
 
 ### For Players
-You do **not** need to build from this repository manually. Official unmodified releases of [MacSkua](https://github.com/WStratos1101/MacSkua) already bundle **SKADI Assistant v2.4** ready to use out of the box.
+You do not need to build from this repository manually. Official `MacSkua 2.5.0` releases (`.dmg` / `.zip`) from [MacSkua](https://github.com/WStratos1101/MacSkua) already include `MacSkua.Skadi.dll` inside the app bundle. Open MacSkua and click `SKADI` to start.
+
+Users compiling MacSkua from its public MIT source can place `MacSkua.Skadi.dll` under `~/Library/Application Support/MacSkua/Modules/SKADI/` for runtime loading.
 
 Full user guide: [SKADI_GUIDE.md](SKADI_GUIDE.md).
 
-### Repository Layout
-- `MacSkua.PacketPoC/` — Standalone Raw TCP SmartFoxServer protocol harness.
-- `src/Skua.App.Avalonia/` — Host-layer `.NET` SKADI modules (`RawTcpFlashUtil`, `SkadiAssistEngine`, `SkadiUltraAssist`, `IUltraBossStrategy`, `UltraSpeakerStrategy`, `SkadiAuraSkillCatalog`, `SkadiSettings`, and `RawTcpRunnerWindow` UI).
+### Module Architecture
+- `src/SKADI/MacSkua.Skadi.csproj`: standalone project outputting `MacSkua.Skadi.dll` with embedded proprietary metadata.
+- `src/SKADI/SkadiModuleEntry.cs`: single entry point implementing `ISkadiModule`.
+- `src/SKADI/Flash/`: Raw TCP SmartFoxServer engine and HTTP auth protocol.
+- `src/SKADI/Services/`: `SkadiAssistEngine`, aura/skill catalog, and Ultra orchestration (`SkadiUltraAssist`, `UltraSpeakerStrategy`).
+- `src/SKADI/Views/`: Avalonia control window managing up to 7 accounts and logs.
+
+### Release Timeline
+Timestamps are cross-referenced directly from [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) and the standalone [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) page (UTC+7):
+
+| SKADI Version | Bundled MacSkua Release | Release Date (UTC+7) | Notes |
+| --- | --- | --- | --- |
+| `v2.2.0` | `MacSkua v2.2.0` | `2026-12-24` | Initial integration of SKADI Assistant (Raw TCP, 0% GPU) |
+| `v2.3.0` | `MacSkua v2.3.0` | `2026-12-25` | Leader quest sync, `world.uoTree` and `AlwaysGoto` fixes |
+| `v2.4.0` | `MacSkua v2.4.0` | `2026-12-26` (MacSkua), `2026-12-27` (standalone SKADI repo) | Split `Bot (.cs)` and `Assistant` modes, published proprietary `LICENSE-SKADI` |
+| `v2.5.0` | `MacSkua v2.5.0` | `2026-12-28` | Separated standalone `MacSkua.Skadi.dll` module (MacSkua x SKADI Assistant), `.gbot` and `SkadiUltraAssist` support |
 
 ### License & Ownership
-- **License:** Proprietary — All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).
-- Explicitly excluded from MIT and GPL-3.0 licensing.
+- License: Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).
+- Explicitly excluded from MacSkua's MIT License and `MacSkuaPlayer`'s GPL-3.0 license.
 - `© 2026 Wstratos & Nguyen Gia Bao. All rights reserved.`

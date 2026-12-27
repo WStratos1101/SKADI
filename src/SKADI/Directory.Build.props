@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <Version>2.5.0</Version>
+    <AssemblyVersion>2.5.0</AssemblyVersion>
+    <FileVersion>2.5.0</FileVersion>
+    <Authors>Wstratos; Nguyen Gia Bao</Authors>
+    <Company>Wstratos &amp; Nguyen Gia Bao</Company>
+    <Product>SKADI Assistant (MacSkua x SKADI Assistant)</Product>
+    <Copyright>© 2026 Wstratos &amp; Nguyen Gia Bao. All rights reserved.</Copyright>
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8605;CS8618;CS8625;CS0618;CS0169;CS0414;CS0108;CS8619;CS8620;CS8765;CS0114;CS1591;SYSLIB0014;MSB3277</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>MacSkua.Skadi</AssemblyName>
+    <RootNamespace>MacSkua.Skadi</RootNamespace>
+    <MacSkuaHostRoot Condition="'$(MacSkuaHostRoot)' == ''">$(MSBuildThisFileDirectory)../..</MacSkuaHostRoot>
+    <!-- Keep output clean: host provides Avalonia & Skua.Core assemblies at runtime -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Product" Value="SKADI Assistant" />
+    <AssemblyMetadata Include="Partnership" Value="MacSkua x SKADI Assistant" />
+    <AssemblyMetadata Include="License" Value="Proprietary - All Rights Reserved (LICENSE-SKADI)" />
+    <AssemblyMetadata Include="CopyrightHolder" Value="Wstratos &amp; Nguyen Gia Bao" />
+    <AssemblyMetadata Include="CanonicalRepository" Value="https://github.com/WStratos1101/SKADI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" ExcludeAssets="runtime" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" ExcludeAssets="runtime" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" ExcludeAssets="runtime" />
+    <PackageReference Include="Material.Icons" Version="3.0.2" ExcludeAssets="runtime" />
+    <PackageReference Include="Material.Icons.Avalonia" Version="3.0.2" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MacSkuaHostRoot)/Skua.App.Avalonia/Skua.App.Avalonia.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MacSkuaHostRoot)/Skua.Core/Skua.Core.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MacSkuaHostRoot)/Skua.Core.Interfaces/Skua.Core.Interfaces.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MacSkuaHostRoot)/Skua.Core.Models/Skua.Core.Models.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MacSkuaHostRoot)/Skua.Core.Utils/Skua.Core.Utils.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\skadi-icon.png" />
+  </ItemGroup>
+
+</Project>
