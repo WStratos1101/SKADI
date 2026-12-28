@@ -362,8 +362,24 @@ public sealed class SkadiUltraAssist : IDisposable
                 break;
 
             case UltraPhase.Completed:
+            {
+                string curMap = _bot.Map.Name ?? string.Empty;
+                if (string.Equals(curMap, _strategy.MapName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Monster? boss = FindBossInCell();
+                    bool bossAliveAgain = boss is not null && boss.Alive && boss.HP > 0;
+                    bool leaderBackInBoss = hasLeader && string.Equals(leaderCell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase);
+                    if (bossAliveAgain || (leaderBackInBoss && !string.Equals(_bot.Player.Cell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        _strategy.Reset("next-pull");
+                        _phase = UltraPhase.JoinWaitEnter;
+                        _log("[SKADI:Ultra] New pull detected — re-arming Ultra strategy...");
+                        return;
+                    }
+                }
                 await Task.Delay(1000, ct).ConfigureAwait(false);
                 break;
+            }
         }
     }
 
@@ -625,8 +641,14 @@ public sealed class SkadiUltraAssist : IDisposable
             targetFullMap = $"{_strategy.MapName}-{room}";
         }
 
-        if (!string.Equals(_bot.Map.FullName, targetFullMap, StringComparison.OrdinalIgnoreCase))
+        string currentFullMap = _bot.Map.FullName ?? string.Empty;
+        if (!string.Equals(currentFullMap, targetFullMap, StringComparison.OrdinalIgnoreCase))
         {
+            if (_activeRoomKey.Length > 0 && !string.Equals(_activeRoomKey, targetFullMap, StringComparison.OrdinalIgnoreCase))
+            {
+                _strategy.Reset("room-changed");
+                _activeRoomKey = string.Empty;
+            }
             if ((DateTimeOffset.UtcNow - _lastJoinAttemptUtc).TotalSeconds >= 4.5)
             {
                 _lastJoinAttemptUtc = DateTimeOffset.UtcNow;
@@ -666,7 +688,25 @@ public sealed class SkadiUltraAssist : IDisposable
                 return;
             }
 
-            _log($"[SKADI:Ultra] Leader '{leaderName}' detected in {_strategy.BossCell} — jumping in!");
+            _activeRoomKey = targetFullMap;
+            PublishRoleIdentity(targetFullMap, _activeRole);
+            var shared = TryReadSharedCounter(targetFullMap);
+            int aliveInBoss = _bot.Map.Players?.Count(p =>
+                string.Equals(p.Cell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase) &&
+                (p.MaxHP <= 0 || p.HP > 0)) ?? 0;
+
+            if (shared.Counter > 0 && aliveInBoss >= 1)
+            {
+                if (shared.Counter != _strategy.CurrentCounter || shared.TauntTurn != _strategy.CurrentTauntTurn)
+                    _strategy.SyncCounter(shared.Counter, shared.TauntTurn);
+                _log($"[SKADI:Ultra] Rejoining Leader '{leaderName}' in {_strategy.BossCell} (synced counter={_strategy.CurrentCounter})!");
+            }
+            else
+            {
+                _strategy.Reset("enter-boss-leader-fresh");
+                PublishSharedCounter(0, 0);
+                _log($"[SKADI:Ultra] Leader '{leaderName}' detected in {_strategy.BossCell} — jumping in!");
+            }
         }
         else
         {
@@ -723,8 +763,6 @@ public sealed class SkadiUltraAssist : IDisposable
             }
         }
 
-        if (hasLeader)
-            _strategy.Reset("enter-boss");
         _bossEngaged = false;
         _initialBuffCast = false;
         _pendingForceSkill = 0;
@@ -735,6 +773,21 @@ public sealed class SkadiUltraAssist : IDisposable
 
     private async Task RunFightingBossTickAsync(SkadiAssistConfigPayload cfg, CancellationToken ct)
     {
+        string currentMap = _bot.Map.Name ?? string.Empty;
+        if (!string.Equals(currentMap, _strategy.MapName, StringComparison.OrdinalIgnoreCase))
+        {
+            StopUltraSkill();
+            _bossEngaged = false;
+            _pendingForceSkill = 0;
+            _pendingForceWaitMs = 0;
+            _lastMoveTarget = UltraMoveTarget.None;
+            _initialBuffCast = false;
+            _phase = UltraPhase.JoinWaitEnter;
+            _log($"[SKADI:Ultra] Not in '{_strategy.MapName}' (currently '{currentMap}') — returning to JoinWaitEnter...");
+            await Task.Delay(350, ct).ConfigureAwait(false);
+            return;
+        }
+
         string currentCell = _bot.Player.Cell ?? string.Empty;
         if (!string.Equals(currentCell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase))
         {

@@ -3,7 +3,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace MacSkua.Skadi.Models;
@@ -13,6 +15,13 @@ public enum SkadiMode
 {
     Bot,
     Assist
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SkadiLayoutMode
+{
+    CompactDock,
+    CommandDeck
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -120,6 +129,7 @@ public sealed class SkadiSlotOverride
 public sealed class SkadiSettings
 {
     public SkadiMode Mode { get; set; } = SkadiMode.Bot;
+    public SkadiLayoutMode LayoutMode { get; set; } = SkadiLayoutMode.CompactDock;
     public string Server { get; set; } = "Auto";
     public string Leader { get; set; } = string.Empty;
     public SkadiAssistPreset AssistPreset { get; set; } = SkadiAssistPreset.Follow;
@@ -132,6 +142,7 @@ public sealed class SkadiSettings
     public SkadiUltraSettings Ultra { get; set; } = new();
 
     public Dictionary<string, SkadiSlotOverride> SlotOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> SquadAccounts { get; set; } = new();
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -164,16 +175,19 @@ public sealed class SkadiSettings
             if (File.Exists(target))
             {
                 string json = File.ReadAllText(target);
-                using JsonDocument doc = JsonDocument.Parse(json);
-                if (doc.RootElement.TryGetProperty("AssistPreset", out var apEl) &&
-                    apEl.ValueKind == JsonValueKind.String)
+                JsonNode? rootNode = JsonNode.Parse(json);
+                if (rootNode is JsonObject rootObj &&
+                    rootObj.TryGetPropertyValue("AssistPreset", out JsonNode? apNode) &&
+                    apNode is JsonValue apVal &&
+                    apVal.TryGetValue<string>(out string? rawPreset) &&
+                    !string.IsNullOrWhiteSpace(rawPreset))
                 {
-                    string rawPreset = apEl.GetString() ?? string.Empty;
                     if (!rawPreset.Equals("Follow", StringComparison.OrdinalIgnoreCase) &&
                         !rawPreset.Equals("Leech", StringComparison.OrdinalIgnoreCase) &&
                         !rawPreset.Equals("Ultra", StringComparison.OrdinalIgnoreCase))
                     {
-                        json = json.Replace($"\"{rawPreset}\"", "\"Follow\"");
+                        rootObj["AssistPreset"] = "Follow";
+                        json = rootObj.ToJsonString();
                     }
                 }
 
@@ -189,6 +203,12 @@ public sealed class SkadiSettings
                     loaded.SlotOverrides = new Dictionary<string, SkadiSlotOverride>(
                         loaded.SlotOverrides ?? new(),
                         StringComparer.OrdinalIgnoreCase);
+                    loaded.SquadAccounts = (loaded.SquadAccounts ?? new List<string>())
+                        .Where(u => !string.IsNullOrWhiteSpace(u))
+                        .Select(u => u.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Take(7)
+                        .ToList();
                     loaded.Maid.SmartHealThresholdPercent = Math.Clamp(loaded.Maid.SmartHealThresholdPercent, 15, 95);
                     return loaded;
                 }
@@ -208,7 +228,9 @@ public sealed class SkadiSettings
             if (!string.IsNullOrWhiteSpace(dir))
                 Directory.CreateDirectory(dir);
             string json = JsonSerializer.Serialize(this, SerializerOptions);
-            File.WriteAllText(target, json);
+            string tmp = $"{target}.{Environment.ProcessId}.tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, target, overwrite: true);
         }
         catch { }
     }

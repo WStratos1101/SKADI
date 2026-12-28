@@ -52,10 +52,13 @@ public static class AqwPacketCodec
             for (int i = 1; i < end; i++)
             {
                 char c = raw[i];
-                if (c > 255)
+                if (c is '\r' or '\n' or ' ' or '\t')
+                    continue;
+                int val = Base64Alphabet.IndexOf(c);
+                if (val < 0)
                     return false;
 
-                bits = (bits << 6) | Math.Max(0, Base64Alphabet.IndexOf(c));
+                bits = (bits << 6) | val;
                 bitCount += 6;
                 if (bitCount >= 8)
                 {

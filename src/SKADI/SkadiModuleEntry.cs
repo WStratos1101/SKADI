@@ -21,7 +21,7 @@ namespace MacSkua.Skadi;
 
 public sealed class SkadiModuleEntry : ISkadiModule
 {
-    public string ModuleVersion => "2.5.1";
+    public string ModuleVersion => "2.5.2";
     public string CopyrightNotice => "© 2026 Wstratos & Nguyen Gia Bao. All rights reserved. (LICENSE-SKADI)";
 
     public Bitmap? GetToolbarIcon()
@@ -149,9 +149,12 @@ public sealed class SkadiModuleEntry : ISkadiModule
         }
 
         public Window Window => _window;
+        public Control? LeftDockControl => _window.GetEmbeddedLeftDock();
+        public Control? RightDockControl => _window.GetEmbeddedRightDock();
         public string ActiveLeaderUsername => _window.ActiveLeaderUsername;
         public bool HasConfiguredSlots => _window.HasConfiguredSlots;
 
+        public void OnDockVisibilityChanged(bool visible) => _window.OnDockVisibilityChanged(visible);
         public void RefreshLeaders() => _window.RefreshLeaders();
         public void ForwardLeaderQuestEvents(string leaderName, IReadOnlyList<(string Action, int QuestId)> events)
             => _window.ForwardLeaderQuestEvents(leaderName, events);
@@ -163,6 +166,6 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public void StopAllFromHost() => _window.StopAllFromHost();
         public void LoadBotScriptFromHost(string path) => _window.LoadBotScriptFromHost(path);
         public void SetSameRoomFromHost(bool enabled, int roomNumber) => _window.SetSameRoomFromHost(enabled, roomNumber);
-        public void Close() => _window.Close();
+        public void Close() => _window.ShutdownAndClose();
     }
 }

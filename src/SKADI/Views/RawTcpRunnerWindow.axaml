@@ -5,486 +5,732 @@
         x:Class="MacSkua.Skadi.Views.RawTcpRunnerWindow"
         Classes="skua"
         Title="SKADI Assistant"
-        Width="388" Height="720"
-        MinWidth="348" MinHeight="560"
+        Width="474" Height="640"
+        MinWidth="474" MinHeight="480"
         CanMinimize="True"
         WindowStartupLocation="Manual"
-        Background="#111214"
-        Foreground="#ECEEF2">
+        Background="#0D0E11"
+        Foreground="#F1F5F9">
 
-  <Window.Styles>
-    <Style Selector="Button.dock-btn">
-      <Setter Property="Background" Value="#1B1D22" />
-      <Setter Property="BorderBrush" Value="#16FFFFFF" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="#ECEEF2" />
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="Height" Value="28" />
-    </Style>
-    <Style Selector="Button.dock-btn:pointerover">
-      <Setter Property="Background" Value="#24272E" />
-    </Style>
-    <Style Selector="Button.dock-primary">
-      <Setter Property="Background" Value="#ECEEF2" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="#111214" />
-      <Setter Property="Padding" Value="12,0" />
-      <Setter Property="Height" Value="28" />
-    </Style>
-    <Style Selector="Button.dock-primary:pointerover">
-      <Setter Property="Background" Value="#FFFFFF" />
-    </Style>
-    <Style Selector="Button.dock-danger">
-      <Setter Property="Background" Value="#DC2626" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="Padding" Value="12,0" />
-      <Setter Property="Height" Value="28" />
-    </Style>
-    <Style Selector="Button.dock-danger:pointerover">
-      <Setter Property="Background" Value="#B91C1C" />
-    </Style>
-    <Style Selector="Button.icon-btn">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Width" Value="28" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="Padding" Value="0" />
-    </Style>
-    <Style Selector="Button.icon-btn:pointerover">
-      <Setter Property="Background" Value="#18FFFFFF" />
-    </Style>
-    <Style Selector="Button.seg-btn">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="#9CA3AF" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="8,0" />
-    </Style>
-    <Style Selector="Button.seg-btn.active">
-      <Setter Property="Background" Value="#252830" />
-      <Setter Property="Foreground" Value="#ECEEF2" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="Button.preset-pill">
-      <Setter Property="Background" Value="#131518" />
-      <Setter Property="BorderBrush" Value="#14FFFFFF" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="#9CA3AF" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="8,0" />
-    </Style>
-    <Style Selector="Button.preset-pill.active">
-      <Setter Property="Background" Value="#1F242D" />
-      <Setter Property="BorderBrush" Value="#38BDF8" />
-      <Setter Property="Foreground" Value="#ECEEF2" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="Button.see-more-btn">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="#9CA3AF" />
-      <Setter Property="Height" Value="24" />
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.see-more-btn:pointerover">
-      <Setter Property="Background" Value="#14FFFFFF" />
-      <Setter Property="Foreground" Value="#ECEEF2" />
-    </Style>
-    <Style Selector="CheckBox.compact">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#D1D5DB" />
-      <Setter Property="MinHeight" Value="24" />
-      <Setter Property="Padding" Value="6,0,0,0" />
-    </Style>
-  </Window.Styles>
+  <Grid x:Name="StandaloneRootGrid" ColumnDefinitions="226,*">
 
-  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,120,Auto" Margin="12" RowSpacing="8">
+    <Grid x:Name="LeftDockPanel"
+          Grid.Column="0"
+          RowDefinitions="Auto,*"
+          Background="#0F1116">
+      <Grid.Styles>
+        <Style Selector="ComboBox, TextBox, AutoCompleteBox">
+          <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="Button.tac-btn">
+          <Setter Property="Background" Value="#151820" />
+          <Setter Property="BorderBrush" Value="#242834" />
+          <Setter Property="BorderThickness" Value="1" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#E2E8F0" />
+          <Setter Property="Padding" Value="7,0" />
+          <Setter Property="Height" Value="24" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+              <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.tac-btn:pointerover">
+          <Setter Property="Background" Value="#1E222D" />
+          <Setter Property="BorderBrush" Value="#383F52" />
+        </Style>
+        <Style Selector="Button.tac-primary">
+          <Setter Property="Background" Value="#F1F5F9" />
+          <Setter Property="BorderThickness" Value="0" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#0D0E11" />
+          <Setter Property="Padding" Value="9,0" />
+          <Setter Property="Height" Value="24" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.tac-primary:pointerover">
+          <Setter Property="Background" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.tac-danger">
+          <Setter Property="Background" Value="#DC2626" />
+          <Setter Property="BorderThickness" Value="0" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#FFFFFF" />
+          <Setter Property="Padding" Value="9,0" />
+          <Setter Property="Height" Value="24" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.tac-danger:pointerover">
+          <Setter Property="Background" Value="#B91C1C" />
+        </Style>
+        <Style Selector="Button.icon-btn">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="#1F2430" />
+          <Setter Property="BorderThickness" Value="1" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Width" Value="24" />
+          <Setter Property="Height" Value="24" />
+          <Setter Property="Padding" Value="0" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+              <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.icon-btn:pointerover">
+          <Setter Property="Background" Value="#1B1F29" />
+          <Setter Property="BorderBrush" Value="#343B4D" />
+        </Style>
+        <Style Selector="Button.seg-btn">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderThickness" Value="0" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#8B92A0" />
+          <Setter Property="Height" Value="24" />
+          <Setter Property="HorizontalAlignment" Value="Stretch" />
+          <Setter Property="HorizontalContentAlignment" Value="Center" />
+          <Setter Property="VerticalContentAlignment" Value="Center" />
+          <Setter Property="Padding" Value="4,0" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+              <BrushTransition Property="Foreground" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.seg-btn:pointerover">
+          <Setter Property="Foreground" Value="#E2E8F0" />
+        </Style>
+        <Style Selector="Button.seg-btn.active">
+          <Setter Property="Background" Value="#1E222D" />
+          <Setter Property="Foreground" Value="#F1F5F9" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.preset-pill">
+          <Setter Property="Background" Value="#111318" />
+          <Setter Property="BorderBrush" Value="#1E222C" />
+          <Setter Property="BorderThickness" Value="1" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#8B92A0" />
+          <Setter Property="Height" Value="24" />
+          <Setter Property="HorizontalAlignment" Value="Stretch" />
+          <Setter Property="HorizontalContentAlignment" Value="Center" />
+          <Setter Property="VerticalContentAlignment" Value="Center" />
+          <Setter Property="Padding" Value="4,0" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+              <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
+              <BrushTransition Property="Foreground" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.preset-pill:pointerover">
+          <Setter Property="Background" Value="#171A22" />
+          <Setter Property="Foreground" Value="#E2E8F0" />
+        </Style>
+        <Style Selector="Button.preset-pill.active">
+          <Setter Property="Background" Value="#261118" />
+          <Setter Property="BorderBrush" Value="#E11D48" />
+          <Setter Property="Foreground" Value="#F1F5F9" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="CheckBox.compact">
+          <Setter Property="FontSize" Value="10.5" />
+          <Setter Property="Foreground" Value="#CBD5E1" />
+          <Setter Property="MinHeight" Value="22" />
+          <Setter Property="Padding" Value="5,0,0,0" />
+        </Style>
+        <Style Selector="TextBlock.sec-label">
+          <Setter Property="FontSize" Value="9.5" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+          <Setter Property="Foreground" Value="#6E7787" />
+          <Setter Property="LetterSpacing" Value="0.8" />
+        </Style>
+      </Grid.Styles>
 
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Border Width="20" Height="20" CornerRadius="10" ClipToBounds="True" VerticalAlignment="Center">
-          <Image Source="avares://MacSkua.Skadi/Assets/skadi-icon.png" Stretch="UniformToFill" />
-        </Border>
-        <TextBlock Text="SKADI" FontSize="14" FontWeight="SemiBold" Foreground="#ECEEF2" VerticalAlignment="Center" />
-        <TextBlock x:Name="SquadCounterText"
-                   Text="0/7"
-                   FontFamily="Menlo, Monaco, Consolas, monospace"
-                   FontSize="11"
-                   Foreground="#8B92A0"
-                   VerticalAlignment="Center" />
-      </StackPanel>
+      <Border Grid.Row="0"
+              Background="#0D0E11"
+              BorderBrush="#1A1D24"
+              BorderThickness="0,0,0,1"
+              Padding="8,7">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Border x:Name="BrandAvatarBorder"
+                    Width="20" Height="20"
+                    CornerRadius="0"
+                    BorderBrush="#2A2E39"
+                    BorderThickness="1"
+                    ClipToBounds="True"
+                    VerticalAlignment="Center">
+              <Image Source="avares://MacSkua.Skadi/Assets/skadi-icon.png" Stretch="UniformToFill" />
+            </Border>
+            <TextBlock Text="SKADI"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       LetterSpacing="1"
+                       Foreground="#F1F5F9"
+                       VerticalAlignment="Center" />
+            <Border Background="#151820"
+                    BorderBrush="#242834"
+                    BorderThickness="1"
+                    CornerRadius="0"
+                    Padding="4,1"
+                    VerticalAlignment="Center">
+              <TextBlock x:Name="SquadCounterText"
+                         Text="0/7"
+                         FontFamily="Menlo, Monaco, Consolas, monospace"
+                         FontSize="10"
+                         Foreground="#94A3B8"
+                         VerticalAlignment="Center" />
+            </Border>
+          </StackPanel>
 
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button x:Name="PrimaryRunButton" Click="PrimaryRun_Click" Classes="dock-primary" ToolTip.Tip="Start / Stop all squad accounts">
-          <TextBlock x:Name="PrimaryRunText" Text="Start All" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-        </Button>
-        <Button x:Name="ToggleConfigButton" Click="ToggleConfig_Click" Classes="icon-btn" ToolTip.Tip="Collapse / Expand panel">
-          <materialIcons:MaterialIcon x:Name="ToggleConfigIcon" Kind="ChevronUp" Width="16" Height="16" Foreground="#9CA3AF" />
-        </Button>
-      </StackPanel>
+          <Button Grid.Column="1"
+                  x:Name="PrimaryRunButton"
+                  Click="PrimaryRun_Click"
+                  Classes="tac-primary"
+                  ToolTip.Tip="Start / Disconnect all squad accounts">
+            <TextBlock x:Name="PrimaryRunText" Text="Start All" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <ScrollViewer Grid.Row="1"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    AllowAutoHide="False">
+        <StackPanel Spacing="10" Margin="8,8,8,10">
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="MODE" Classes="sec-label" />
+            <Border Background="#090A0D" CornerRadius="0" Padding="2" BorderBrush="#1A1D24" BorderThickness="1">
+              <Grid ColumnDefinitions="*,*">
+                <Button Grid.Column="0" x:Name="ModeBotButton" Click="ModeBot_Click" Classes="seg-btn active">
+                  <TextBlock Text="Bot (.cs/.gbot)" FontSize="10.5" VerticalAlignment="Center" />
+                </Button>
+                <Button Grid.Column="1" x:Name="ModeAssistButton" Click="ModeAssist_Click" Classes="seg-btn">
+                  <TextBlock Text="Assistant" FontSize="10.5" VerticalAlignment="Center" />
+                </Button>
+              </Grid>
+            </Border>
+
+            <Grid ColumnDefinitions="42,*" ColumnSpacing="6">
+              <TextBlock Grid.Column="0" Text="Server" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+              <Grid Grid.Column="1" ColumnDefinitions="*,3,Auto">
+                <ComboBox Grid.Column="0" x:Name="ServerCombo" HorizontalAlignment="Stretch" FontSize="11" Height="26" SelectionChanged="ServerCombo_SelectionChanged" />
+                <Button Grid.Column="2" Click="RefreshServers_Click" Classes="icon-btn" Height="26" Width="26" ToolTip.Tip="Refresh AQW servers">
+                  <materialIcons:MaterialIcon Kind="Refresh" Width="14" Height="14" Foreground="#8B92A0" />
+                </Button>
+              </Grid>
+            </Grid>
+
+            <StackPanel x:Name="BotConfigPanel" Spacing="5">
+              <Grid ColumnDefinitions="42,*" ColumnSpacing="6">
+                <TextBlock Grid.Column="0" Text="Script" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="LoadedBotText"
+                           Text="No script loaded"
+                           FontSize="10.5"
+                           Foreground="#94A3B8"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+              </Grid>
+              <Grid ColumnDefinitions="*,3,Auto,3,Auto">
+                <Button Grid.Column="0" Click="LoadBot_Click" Classes="tac-btn" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Load Skua .cs or .gbot script">
+                  <TextBlock Text="Load Script" FontSize="10.5" VerticalAlignment="Center" />
+                </Button>
+                <Button Grid.Column="2" x:Name="ScriptOptionsButton" Click="ScriptOptions_Click" Classes="tac-btn" IsEnabled="False" ToolTip.Tip="Configure shared Script Options (.cfg)">
+                  <TextBlock Text="Opt" FontSize="10.5" VerticalAlignment="Center" />
+                </Button>
+                <Button Grid.Column="4" x:Name="ClearBotButton" Click="ClearBot_Click" IsVisible="False" Classes="icon-btn" ToolTip.Tip="Clear loaded script">
+                  <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13" Foreground="#8B92A0" />
+                </Button>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel x:Name="AssistConfigPanel" IsVisible="False" Spacing="6">
+              <Grid ColumnDefinitions="42,*" ColumnSpacing="6">
+                <TextBlock Grid.Column="0" Text="Leader" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+                <Grid Grid.Column="1" ColumnDefinitions="*,3,Auto">
+                  <ComboBox Grid.Column="0" x:Name="FollowCombo" IsEditable="True" HorizontalAlignment="Stretch" FontSize="11" Height="26" PlaceholderText="Leader" SelectionChanged="FollowCombo_SelectionChanged" LostFocus="FollowCombo_LostFocus" />
+                  <Button Grid.Column="2" Click="RefreshLeaders_Click" Classes="icon-btn" Height="26" Width="26" ToolTip.Tip="Refresh open tabs &amp; accounts">
+                    <materialIcons:MaterialIcon Kind="AccountSyncOutline" Width="14" Height="14" Foreground="#8B92A0" />
+                  </Button>
+                </Grid>
+              </Grid>
+
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                <Button Grid.Column="0" x:Name="PresetFollowButton" Click="Preset_Click" Tag="Follow" Classes="preset-pill active">
+                  <TextBlock Text="Follow" FontSize="10.5" />
+                </Button>
+                <Button Grid.Column="1" x:Name="PresetLeechButton" Click="Preset_Click" Tag="Leech" Classes="preset-pill">
+                  <TextBlock Text="Leech" FontSize="10.5" />
+                </Button>
+                <Button Grid.Column="2" x:Name="PresetUltraButton" Click="Preset_Click" Tag="Ultra" Classes="preset-pill">
+                  <TextBlock Text="Ultra" FontSize="10.5" />
+                </Button>
+              </Grid>
+
+              <Border x:Name="UltraConfigPanel"
+                      IsVisible="False"
+                      Background="#141115"
+                      BorderBrush="#4A1B28"
+                      BorderThickness="1"
+                      CornerRadius="0"
+                      Padding="6">
+                <StackPanel Spacing="5">
+                  <Grid ColumnDefinitions="36,*" ColumnSpacing="5">
+                    <TextBlock Grid.Column="0" Text="Boss" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" x:Name="UltraBossCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="UltraSetting_Changed" />
+                  </Grid>
+                  <Grid ColumnDefinitions="36,*" ColumnSpacing="5">
+                    <TextBlock Grid.Column="0" Text="Room" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" x:Name="UltraRoomBox" FontSize="10.5" Height="26" PlaceholderText="9999" LostFocus="UltraRoomBox_LostFocus" />
+                  </Grid>
+                  <Grid ColumnDefinitions="36,*" ColumnSpacing="5">
+                    <TextBlock Grid.Column="0" Text="Role" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" x:Name="UltraRoleCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="UltraSetting_Changed" />
+                  </Grid>
+                  <CheckBox x:Name="UltraAutoQuestCheck" Classes="compact" Content="Auto Quest (Weekly)" IsCheckedChanged="UltraSetting_Changed" />
+                  <TextBlock x:Name="UltraFlowHintText" Text="4-acc SKADI" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="9.5" Foreground="#F43F5E" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+
+          <Border BorderBrush="#1A1D24" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <StackPanel Spacing="6">
+              <TextBlock Text="CLASS &amp; SKILL" Classes="sec-label" />
+              <Grid ColumnDefinitions="38,*" RowDefinitions="Auto,Auto" RowSpacing="5" ColumnSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Class" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+                <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,3,Auto">
+                  <AutoCompleteBox Grid.Column="0"
+                                   x:Name="ClassOverrideBox"
+                                   HorizontalAlignment="Stretch"
+                                   FontSize="10.5"
+                                   Height="26"
+                                   FilterMode="Custom"
+                                   MinimumPrefixLength="0"
+                                   MaxDropDownHeight="180"
+                                   PlaceholderText="Keep / css, ap..."
+                                   GotFocus="ClassOverrideBox_GotFocus"
+                                   SelectionChanged="ClassOverrideBox_SelectionChanged"
+                                   KeyDown="ClassOverrideBox_KeyDown"
+                                   LostFocus="ClassOverrideBox_LostFocus" />
+                  <Button Grid.Column="2" x:Name="ClearClassButton" Click="ClearClass_Click" Classes="icon-btn" Width="26" Height="26" ToolTip.Tip="Clear class override">
+                    <materialIcons:MaterialIcon Kind="Close" Width="12" Height="12" Foreground="#8B92A0" />
+                  </Button>
+                </Grid>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Skill" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SkillPresetCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="SkillPresetCombo_SelectionChanged" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <StackPanel x:Name="AssistInlineGroups" Spacing="8">
+            <Border BorderBrush="#1A1D24" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+              <StackPanel Spacing="6">
+                <TextBlock Text="FOLLOW &amp; COMBAT" Classes="sec-label" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="2" ColumnSpacing="4">
+                  <CheckBox Grid.Row="0" Grid.Column="0" x:Name="CopyWalkCheck" Classes="compact" Content="Copy Walk" IsCheckedChanged="InlineSetting_Changed" />
+                  <CheckBox Grid.Row="0" Grid.Column="1" x:Name="AntiCounterCheck" Classes="compact" Content="Anti-Cnt" IsCheckedChanged="InlineSetting_Changed" />
+
+                  <CheckBox Grid.Row="1" Grid.Column="0" x:Name="PassiveAttackCheck" Classes="compact" Content="Passive" IsCheckedChanged="InlineSetting_Changed" />
+                  <CheckBox Grid.Row="1" Grid.Column="1" x:Name="SmartHealCheck" Classes="compact" Content="SmartHeal" IsCheckedChanged="InlineSetting_Changed" />
+
+                  <CheckBox Grid.Row="2" Grid.Column="0" x:Name="AlwaysGotoCheck" Classes="compact" Content="AlwaysGoto" IsCheckedChanged="InlineSetting_Changed" />
+                  <CheckBox Grid.Row="2" Grid.Column="1" x:Name="LeaderChatCheck" Classes="compact" Content="LeaderChat" IsCheckedChanged="InlineSetting_Changed" />
+
+                  <CheckBox Grid.Row="3" Grid.Column="0" x:Name="AutoReloginCheck" Classes="compact" Content="Relogin" IsCheckedChanged="InlineSetting_Changed" />
+                  <CheckBox Grid.Row="3" Grid.Column="1" x:Name="AutoClassCboCheck" Classes="compact" Content="CBO Class" IsCheckedChanged="InlineSetting_Changed" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                  <TextBlock Grid.Column="0" Text="Heal" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+                  <Slider Grid.Column="1" x:Name="HealThresholdSlider" Minimum="15" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True" Value="65" />
+                  <TextBlock Grid.Column="2" x:Name="HealThresholdText" Text="65%" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="10" Foreground="#F1F5F9" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid ColumnDefinitions="38,*" ColumnSpacing="6">
+                  <TextBlock Grid.Column="0" Text="Park" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" x:Name="ParkModeCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="ParkModeCombo_SelectionChanged" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border BorderBrush="#1A1D24" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+              <StackPanel Spacing="5">
+                <TextBlock Text="LOOT &amp; QUEST" Classes="sec-label" />
+                <CheckBox x:Name="QuestSyncCheck" Classes="compact" Content="Quest Sync (.acc / .turnin)" IsCheckedChanged="InlineSetting_Changed" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                  <CheckBox Grid.Column="0" x:Name="AcceptACDropsCheck" Classes="compact" Content="AC Drops" IsCheckedChanged="InlineSetting_Changed" />
+                  <CheckBox Grid.Column="1" x:Name="AcceptAllDropsCheck" Classes="compact" Content="All Drops" IsCheckedChanged="InlineSetting_Changed" />
+                </Grid>
+                <CheckBox x:Name="WhitelistCheck" Classes="compact" Content="Drop Whitelist" IsCheckedChanged="InlineSetting_Changed" />
+                <TextBox x:Name="WhitelistBox" FontSize="10.5" Height="26" PlaceholderText="item1, item2" LostFocus="InlineText_LostFocus" />
+                <CheckBox x:Name="BlacklistCheck" Classes="compact" Content="Drop Blacklist" IsCheckedChanged="InlineSetting_Changed" />
+                <TextBox x:Name="BlacklistBox" FontSize="10.5" Height="26" PlaceholderText="item1, item2" LostFocus="InlineText_LostFocus" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+        </StackPanel>
+      </ScrollViewer>
     </Grid>
 
-    <Border Grid.Row="1"
-            x:Name="ConfigDrawer"
-            Background="#17181B"
-            BorderBrush="#14FFFFFF"
-            BorderThickness="1"
-            CornerRadius="10"
-            Padding="10">
-      <StackPanel Spacing="8">
+    <Grid x:Name="RightDockPanel"
+          Grid.Column="1"
+          RowDefinitions="*,4,175,Auto"
+          Background="#0D0E11">
+      <Grid.Styles>
+        <Style Selector="ComboBox, TextBox">
+          <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="Button.tac-btn">
+          <Setter Property="Background" Value="#151820" />
+          <Setter Property="BorderBrush" Value="#242834" />
+          <Setter Property="BorderThickness" Value="1" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#E2E8F0" />
+          <Setter Property="Padding" Value="7,0" />
+          <Setter Property="Height" Value="22" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+              <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.tac-btn:pointerover">
+          <Setter Property="Background" Value="#1E222D" />
+          <Setter Property="BorderBrush" Value="#383F52" />
+        </Style>
+        <Style Selector="Button.tac-btn.active">
+          <Setter Property="Background" Value="#251319" />
+          <Setter Property="BorderBrush" Value="#E11D48" />
+          <Setter Property="Foreground" Value="#F1F5F9" />
+        </Style>
+        <Style Selector="Button.tac-primary">
+          <Setter Property="Background" Value="#F1F5F9" />
+          <Setter Property="BorderThickness" Value="0" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Foreground" Value="#0D0E11" />
+          <Setter Property="Padding" Value="8,0" />
+          <Setter Property="Height" Value="26" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.tac-primary:pointerover">
+          <Setter Property="Background" Value="#FFFFFF" />
+        </Style>
+        <Style Selector="Button.icon-btn">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="Transparent" />
+          <Setter Property="BorderThickness" Value="1" />
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="Width" Value="22" />
+          <Setter Property="Height" Value="22" />
+          <Setter Property="Padding" Value="0" />
+          <Setter Property="Transitions">
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.13" />
+              <BrushTransition Property="BorderBrush" Duration="0:0:0.13" />
+            </Transitions>
+          </Setter>
+        </Style>
+        <Style Selector="Button.icon-btn:pointerover">
+          <Setter Property="Background" Value="#1B1F29" />
+          <Setter Property="BorderBrush" Value="#2D3343" />
+        </Style>
+        <Style Selector="TextBlock.sec-label">
+          <Setter Property="FontSize" Value="9.5" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+          <Setter Property="Foreground" Value="#6E7787" />
+          <Setter Property="LetterSpacing" Value="0.8" />
+        </Style>
+        <Style Selector="ProgressBar.hp-bar">
+          <Setter Property="Height" Value="2" />
+          <Setter Property="MinHeight" Value="2" />
+          <Setter Property="Minimum" Value="0" />
+          <Setter Property="Maximum" Value="100" />
+          <Setter Property="Background" Value="#1B1E26" />
+          <Setter Property="BorderThickness" Value="0" />
+          <Setter Property="CornerRadius" Value="0" />
+        </Style>
+      </Grid.Styles>
 
-        <Border Background="#111214" CornerRadius="8" Padding="2" BorderBrush="#14FFFFFF" BorderThickness="1">
-          <Grid ColumnDefinitions="*,*">
-            <Button Grid.Column="0" x:Name="ModeBotButton" Click="ModeBot_Click" Classes="seg-btn active">
-              <TextBlock Text="Bot (.cs)" FontSize="11.5" VerticalAlignment="Center" />
-            </Button>
-            <Button Grid.Column="1" x:Name="ModeAssistButton" Click="ModeAssist_Click" Classes="seg-btn">
-              <TextBlock Text="Assistant" FontSize="11.5" VerticalAlignment="Center" />
+      <Grid Grid.Row="0" RowDefinitions="Auto,Auto,*">
+        <Border Grid.Row="0"
+                Background="#101217"
+                BorderBrush="#1A1D24"
+                BorderThickness="0,0,0,1"
+                Padding="8,7">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="SQUAD" Classes="sec-label" VerticalAlignment="Center" />
+              <TextBlock x:Name="HostTelemetryText"
+                         Text="TCP · 0 MB"
+                         FontFamily="Menlo, Monaco, Consolas, monospace"
+                         FontSize="9.5"
+                         Foreground="#64748B"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    x:Name="ToggleAddDrawerButton"
+                    Click="ToggleAddDrawer_Click"
+                    Classes="tac-btn"
+                    ToolTip.Tip="Add account to squad (max 7)">
+              <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                <materialIcons:MaterialIcon x:Name="ToggleAddDrawerIcon" Kind="Plus" Width="12" Height="12" Foreground="#F1F5F9" />
+                <TextBlock Text="Add" FontSize="10.5" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
           </Grid>
         </Border>
 
-        <Grid ColumnDefinitions="52,*" ColumnSpacing="8">
-          <TextBlock Grid.Column="0" Text="Server" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-          <Grid Grid.Column="1" ColumnDefinitions="*,4,Auto">
-            <ComboBox Grid.Column="0" x:Name="ServerCombo" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" SelectionChanged="ServerCombo_SelectionChanged" />
-            <Button Grid.Column="2" Click="RefreshServers_Click" Classes="icon-btn" ToolTip.Tip="Refresh AQW servers">
-              <materialIcons:MaterialIcon Kind="Refresh" Width="15" Height="15" Foreground="#9CA3AF" />
-            </Button>
-          </Grid>
-        </Grid>
-
-        <Grid x:Name="BotConfigPanel" ColumnDefinitions="52,*" ColumnSpacing="8">
-          <TextBlock Grid.Column="0" Text="Script" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-          <Grid Grid.Column="1" ColumnDefinitions="*,4,Auto,4,Auto,Auto">
-            <TextBlock Grid.Column="0" x:Name="LoadedBotText"
-                       Text="No script loaded"
-                       FontSize="11.5"
-                       Foreground="#9CA3AF"
-                       TextTrimming="CharacterEllipsis"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="2" Click="LoadBot_Click" Classes="dock-btn" Height="26" Padding="8,0" ToolTip.Tip="Load Skua .cs script">
-              <TextBlock Text="Load" FontSize="11" VerticalAlignment="Center" />
-            </Button>
-            <Button Grid.Column="4" x:Name="ScriptOptionsButton" Click="ScriptOptions_Click" Classes="dock-btn" Height="26" Padding="8,0" IsEnabled="False" ToolTip.Tip="Configure shared Script Options (.cfg)">
-              <TextBlock Text="Opt" FontSize="11" VerticalAlignment="Center" />
-            </Button>
-            <Button Grid.Column="5" x:Name="ClearBotButton" Click="ClearBot_Click" IsVisible="False" Classes="icon-btn" Width="26" Height="26" ToolTip.Tip="Clear loaded script">
-              <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14" Foreground="#9CA3AF" />
-            </Button>
-          </Grid>
-        </Grid>
-
-        <StackPanel x:Name="AssistConfigPanel" IsVisible="False" Spacing="8">
-          <Grid ColumnDefinitions="52,*" ColumnSpacing="8">
-            <TextBlock Grid.Column="0" Text="Leader" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-            <Grid Grid.Column="1" ColumnDefinitions="*,4,Auto">
-              <ComboBox Grid.Column="0" x:Name="FollowCombo" IsEditable="True" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" PlaceholderText="Leader username" SelectionChanged="FollowCombo_SelectionChanged" LostFocus="FollowCombo_LostFocus" />
-              <Button Grid.Column="2" Click="RefreshLeaders_Click" Classes="icon-btn" ToolTip.Tip="Refresh open tabs &amp; accounts">
-                <materialIcons:MaterialIcon Kind="AccountSyncOutline" Width="15" Height="15" Foreground="#9CA3AF" />
+        <Border Grid.Row="1"
+                x:Name="AddAccountDrawer"
+                IsVisible="False"
+                Background="#13161D"
+                BorderBrush="#1A1D24"
+                BorderThickness="0,0,0,1"
+                Padding="7,6">
+          <Border.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.13" />
+            </Transitions>
+          </Border.Transitions>
+          <StackPanel Spacing="5">
+            <Grid ColumnDefinitions="*,3,Auto,3,Auto">
+              <ComboBox Grid.Column="0" x:Name="AccountPickerCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" />
+              <Button Grid.Column="2" x:Name="AddSlotButton" Click="AddSlot_Click" Classes="tac-primary" ToolTip.Tip="Add selected account">
+                <TextBlock Text="Add" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </Button>
+              <Button Grid.Column="4" Click="ToggleManual_Click" Classes="icon-btn" Width="26" Height="26" ToolTip.Tip="Manual username / password">
+                <materialIcons:MaterialIcon Kind="AccountEditOutline" Width="14" Height="14" Foreground="#94A3B8" />
               </Button>
             </Grid>
-          </Grid>
 
-          <Grid ColumnDefinitions="52,*" ColumnSpacing="8">
-            <TextBlock Grid.Column="0" Text="Mode" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-            <Grid Grid.Column="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
-              <Button Grid.Column="0" x:Name="PresetFollowButton" Click="Preset_Click" Tag="Follow" Classes="preset-pill active">
-                <TextBlock Text="Follow" FontSize="11.5" />
+            <Grid x:Name="ManualAccountRow" IsVisible="False" ColumnDefinitions="*,3,*,3,Auto">
+              <TextBox Grid.Column="0" x:Name="ManualUserBox" PlaceholderText="User" FontSize="10.5" Height="26" />
+              <TextBox Grid.Column="2" x:Name="ManualPassBox" PasswordChar="•" PlaceholderText="Pass" FontSize="10.5" Height="26" />
+              <Button Grid.Column="4" Click="AddManualSlot_Click" Classes="tac-btn" Height="26">
+                <TextBlock Text="Add" FontSize="10.5" />
               </Button>
-              <Button Grid.Column="1" x:Name="PresetLeechButton" Click="Preset_Click" Tag="Leech" Classes="preset-pill">
-                <TextBlock Text="Leech" FontSize="11.5" />
-              </Button>
-              <Button Grid.Column="2" x:Name="PresetUltraButton" Click="Preset_Click" Tag="Ultra" Classes="preset-pill">
-                <TextBlock Text="Ultra" FontSize="11.5" />
-              </Button>
-            </Grid>
-          </Grid>
-
-          <StackPanel x:Name="UltraConfigPanel" IsVisible="False" Spacing="6">
-            <Grid ColumnDefinitions="52,*" ColumnSpacing="8">
-              <TextBlock Grid.Column="0" Text="Boss" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-              <ComboBox Grid.Column="1" x:Name="UltraBossCombo" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" SelectionChanged="UltraSetting_Changed" />
-            </Grid>
-
-            <Grid ColumnDefinitions="52,*,Auto,*" ColumnSpacing="8">
-              <TextBlock Grid.Column="0" Text="Room" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-              <TextBox Grid.Column="1" x:Name="UltraRoomBox" FontSize="11.5" Height="28" PlaceholderText="9999" LostFocus="UltraRoomBox_LostFocus" />
-              <TextBlock Grid.Column="2" Text="Role" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-              <ComboBox Grid.Column="3" x:Name="UltraRoleCombo" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" SelectionChanged="UltraSetting_Changed" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <CheckBox Grid.Column="0" x:Name="UltraAutoQuestCheck" Classes="compact" Content="Auto Quest (Weekly)" IsCheckedChanged="UltraSetting_Changed" />
-              <TextBlock Grid.Column="1" x:Name="UltraFlowHintText" Text="4-acc SKADI" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="10.5" Foreground="#38BDF8" VerticalAlignment="Center" />
             </Grid>
           </StackPanel>
-        </StackPanel>
-
-        <Border BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="0,4,0,0">
-          <Button x:Name="SeeMoreButton" Click="SeeMore_Click" Classes="see-more-btn">
-            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-              <materialIcons:MaterialIcon x:Name="SeeMoreIcon" Kind="ChevronDown" Width="14" Height="14" Foreground="#9CA3AF" VerticalAlignment="Center" />
-              <TextBlock x:Name="SeeMoreText" Text="See more" FontSize="11" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
         </Border>
 
-        <Border x:Name="InlineOptionsDrawer"
-                IsVisible="False"
-                BorderBrush="#14FFFFFF"
-                BorderThickness="0,1,0,0"
-                Padding="0,8,0,0">
-          <ScrollViewer MaxHeight="148" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="8">
+        <Grid Grid.Row="2">
+          <StackPanel x:Name="EmptyRosterState"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"
+                      Spacing="7"
+                      Margin="14">
+            <Border Width="34" Height="34" CornerRadius="0" Background="#14171F" BorderBrush="#232836" BorderThickness="1" HorizontalAlignment="Center">
+              <materialIcons:MaterialIcon Kind="AccountGroupOutline" Width="18" Height="18" Foreground="#64748B" />
+            </Border>
+            <TextBlock Text="No squad accounts"
+                       FontSize="11.5"
+                       FontWeight="SemiBold"
+                       Foreground="#CBD5E1"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Up to 7 Raw TCP accounts (0% GPU)"
+                       FontSize="10"
+                       Foreground="#64748B"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center" />
+            <Button Click="ToggleAddDrawer_Click" Classes="tac-btn" Height="26" Padding="10,0" Margin="0,2,0,0" HorizontalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <materialIcons:MaterialIcon Kind="Plus" Width="13" Height="13" Foreground="#F43F5E" />
+                <TextBlock Text="Add Account" FontSize="10.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
 
-              <StackPanel Spacing="6">
-                <TextBlock Text="Class &amp; skill" FontSize="11" FontWeight="SemiBold" Foreground="#CBD5E1" />
-                <Grid ColumnDefinitions="44,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="Class" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" />
-                  <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,4,Auto">
-                    <AutoCompleteBox Grid.Column="0"
-                                     x:Name="ClassOverrideBox"
-                                     HorizontalAlignment="Stretch"
-                                     FontSize="11.5"
-                                     Height="28"
-                                     FilterMode="Custom"
-                                     MinimumPrefixLength="0"
-                                     MaxDropDownHeight="200"
-                                     PlaceholderText="Keep current / type css, ap, loo..."
-                                     GotFocus="ClassOverrideBox_GotFocus"
-                                     SelectionChanged="ClassOverrideBox_SelectionChanged"
-                                     KeyDown="ClassOverrideBox_KeyDown"
-                                     LostFocus="ClassOverrideBox_LostFocus" />
-                    <Button Grid.Column="2" x:Name="ClearClassButton" Click="ClearClass_Click" Classes="icon-btn" Width="28" Height="28" ToolTip.Tip="Clear class override (keep current / bot)">
-                      <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13" Foreground="#9CA3AF" />
+          <ListBox x:Name="RosterListBox"
+                   IsVisible="False"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   Padding="5,5"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   ScrollViewer.AllowAutoHide="False"
+                   SelectionChanged="RosterListBox_SelectionChanged">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+                <Setter Property="CornerRadius" Value="0" />
+                <Setter Property="Background" Value="#12141A" />
+                <Setter Property="BorderBrush" Value="#1C202A" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Transitions">
+                  <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                  </Transitions>
+                </Setter>
+              </Style>
+              <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                <Setter Property="Background" Value="#171A23" />
+              </Style>
+              <Style Selector="ListBoxItem:selected">
+                <Setter Property="BorderBrush" Value="#E11D48" />
+              </Style>
+              <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                <Setter Property="Background" Value="#1A1D27" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="views:RawTcpSlotItem">
+                <Grid RowDefinitions="*,Auto" Background="Transparent" PointerPressed="SlotRow_PointerPressed" Tag="{Binding}">
+                  <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="5" MinHeight="40" Margin="0,2,4,2">
+                    <Border Grid.Column="0"
+                            Width="3"
+                            Margin="2,3,0,3"
+                            CornerRadius="0"
+                            Background="{Binding StatusBrush}" />
+
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding SlotIndexText}"
+                               FontFamily="Menlo, Monaco, Consolas, monospace"
+                               FontSize="9.5"
+                               Foreground="#4B5563"
+                               VerticalAlignment="Center" />
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding HeaderName}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F1F5F9"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <Border IsVisible="{Binding HasBadge}"
+                                Background="{Binding BadgeBackground}"
+                                BorderBrush="{Binding BadgeBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="0"
+                                Padding="3,0"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding BadgeText}"
+                                     FontSize="9"
+                                     FontWeight="SemiBold"
+                                     Foreground="{Binding BadgeForeground}" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock FontFamily="Menlo, Monaco, Consolas, monospace"
+                                 FontSize="9.5"
+                                 Foreground="#7E8796"
+                                 TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding MapText}" />
+                        <Run Text=" · " />
+                        <Run Text="{Binding HpText}" />
+                      </TextBlock>
+                    </StackPanel>
+
+                    <Button Grid.Column="3" Click="ToggleSlotRun_Click" Tag="{Binding}" Classes="icon-btn" VerticalAlignment="Center"
+                            ToolTip.Tip="Start / Stop this account">
+                      <materialIcons:MaterialIcon Kind="{Binding ActionIconKind}" Width="14" Height="14" Foreground="#94A3B8" />
+                    </Button>
+                    <Button Grid.Column="4" Click="SlotMenu_Click" Tag="{Binding}" Classes="icon-btn" VerticalAlignment="Center"
+                            ToolTip.Tip="Account options (Role, Class, Goto, Log, Remove)">
+                      <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="14" Height="14" Foreground="#94A3B8" />
                     </Button>
                   </Grid>
 
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="Skill" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" />
-                  <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SkillPresetCombo" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" SelectionChanged="SkillPresetCombo_SelectionChanged" />
+                  <ProgressBar Grid.Row="1"
+                               Classes="hp-bar"
+                               IsVisible="{Binding HasHpBar}"
+                               Value="{Binding HpPercent}"
+                               Foreground="{Binding HpBarBrush}" />
                 </Grid>
-              </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Grid>
 
-              <StackPanel x:Name="AssistInlineGroups" Spacing="8">
-                <Border BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Follow" FontSize="11" FontWeight="SemiBold" Foreground="#CBD5E1" />
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="8">
-                      <CheckBox Grid.Row="0" Grid.Column="0" x:Name="CopyWalkCheck" Classes="compact" Content="Copy Walk" IsCheckedChanged="InlineSetting_Changed" />
-                      <CheckBox Grid.Row="0" Grid.Column="1" x:Name="AntiCounterCheck" Classes="compact" Content="Anti-Counter" IsCheckedChanged="InlineSetting_Changed" />
+      <GridSplitter Grid.Row="1"
+                    Height="4"
+                    Background="#161922"
+                    ResizeDirection="Rows" />
 
-                      <CheckBox Grid.Row="1" Grid.Column="0" x:Name="PassiveAttackCheck" Classes="compact" Content="Passive Attack" IsCheckedChanged="InlineSetting_Changed" />
-                      <CheckBox Grid.Row="1" Grid.Column="1" x:Name="SmartHealCheck" Classes="compact" Content="Smart Heal" IsCheckedChanged="InlineSetting_Changed" />
-
-                      <CheckBox Grid.Row="2" Grid.Column="0" x:Name="AlwaysGotoCheck" Classes="compact" Content="Always Goto" IsCheckedChanged="InlineSetting_Changed" />
-                      <CheckBox Grid.Row="2" Grid.Column="1" x:Name="LeaderChatCheck" Classes="compact" Content="Leader Chat" IsCheckedChanged="InlineSetting_Changed" />
-
-                      <CheckBox Grid.Row="3" Grid.Column="0" x:Name="AutoReloginCheck" Classes="compact" Content="Auto-Relogin" IsCheckedChanged="InlineSetting_Changed" />
-                      <CheckBox Grid.Row="3" Grid.Column="1" x:Name="AutoClassCboCheck" Classes="compact" Content="CBO Class" IsCheckedChanged="InlineSetting_Changed" />
-                    </Grid>
-
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                      <TextBlock Grid.Column="0" Text="Heal HP" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" />
-                      <Slider Grid.Column="1" x:Name="HealThresholdSlider" Minimum="15" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True" Value="65" />
-                      <TextBlock Grid.Column="2" x:Name="HealThresholdText" Text="65%" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="11" Foreground="#ECEEF2" Width="32" TextAlignment="Right" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Grid ColumnDefinitions="44,*" ColumnSpacing="8">
-                      <TextBlock Grid.Column="0" Text="Park" FontSize="11" Foreground="#9CA3AF" VerticalAlignment="Center" />
-                      <ComboBox Grid.Column="1" x:Name="ParkModeCombo" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" SelectionChanged="ParkModeCombo_SelectionChanged" />
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <Border BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Loot &amp; quest" FontSize="11" FontWeight="SemiBold" Foreground="#CBD5E1" />
-                    <CheckBox x:Name="QuestSyncCheck" Classes="compact" Content="Quest Sync (.acc / .turnin)" IsCheckedChanged="InlineSetting_Changed" />
-
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                      <CheckBox Grid.Column="0" x:Name="AcceptACDropsCheck" Classes="compact" Content="Accept AC Drops" IsCheckedChanged="InlineSetting_Changed" />
-                      <CheckBox Grid.Column="1" x:Name="AcceptAllDropsCheck" Classes="compact" Content="Accept All Drops" IsCheckedChanged="InlineSetting_Changed" />
-                    </Grid>
-
-                    <CheckBox x:Name="WhitelistCheck" Classes="compact" Content="Drop Whitelist" IsCheckedChanged="InlineSetting_Changed" />
-                    <TextBox x:Name="WhitelistBox" FontSize="11" Height="28" PlaceholderText="Comma-separated names" LostFocus="InlineText_LostFocus" />
-
-                    <CheckBox x:Name="BlacklistCheck" Classes="compact" Content="Drop Blacklist" IsCheckedChanged="InlineSetting_Changed" />
-                    <TextBox x:Name="BlacklistBox" FontSize="11" Height="28" PlaceholderText="Comma-separated names" LostFocus="InlineText_LostFocus" />
-                  </StackPanel>
-                </Border>
-              </StackPanel>
-
+      <Grid Grid.Row="2" RowDefinitions="Auto,*" Background="#090A0D">
+        <Border Grid.Row="0"
+                Background="#101217"
+                BorderBrush="#1A1D24"
+                BorderThickness="0,1,0,1"
+                Padding="8,4">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0"
+                       x:Name="LogHeaderText"
+                       Text="Console · All"
+                       FontFamily="Menlo, Monaco, Consolas, monospace"
+                       FontSize="10"
+                       Foreground="#8B92A0"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3">
+              <Button Click="ShowAllLogs_Click" Classes="tac-btn" Height="20" Padding="6,0">
+                <TextBlock Text="All" FontSize="10" VerticalAlignment="Center" />
+              </Button>
+              <Button Click="OpenLogs_Click" Classes="icon-btn" Width="20" Height="20" ToolTip.Tip="Open raw_tcp_logs folder">
+                <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="12" Height="12" Foreground="#8B92A0" />
+              </Button>
+              <Button Click="ClearLog_Click" Classes="icon-btn" Width="20" Height="20" ToolTip.Tip="Clear log view">
+                <materialIcons:MaterialIcon Kind="DeleteOutline" Width="12" Height="12" Foreground="#8B92A0" />
+              </Button>
             </StackPanel>
-          </ScrollViewer>
+          </Grid>
         </Border>
 
-      </StackPanel>
-    </Border>
-
-    <Border Grid.Row="2"
-            Background="#17181B"
-            BorderBrush="#14FFFFFF"
-            BorderThickness="1"
-            CornerRadius="10"
-            Padding="8">
-      <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,4,Auto,4,Auto">
-          <ComboBox Grid.Column="0" x:Name="AccountPickerCombo" HorizontalAlignment="Stretch" FontSize="11.5" Height="28" />
-          <Button Grid.Column="2" x:Name="AddSlotButton" Click="AddSlot_Click" Classes="dock-btn" ToolTip.Tip="Add account to squad (max 7)">
-            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-              <materialIcons:MaterialIcon Kind="Plus" Width="14" Height="14" Foreground="#ECEEF2" />
-              <TextBlock Text="Add" FontSize="11.5" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="4" Click="ToggleManual_Click" Classes="icon-btn" ToolTip.Tip="Manual username / password">
-            <materialIcons:MaterialIcon Kind="AccountEditOutline" Width="15" Height="15" Foreground="#9CA3AF" />
-          </Button>
-        </Grid>
-
-        <Grid x:Name="ManualAccountRow" IsVisible="False" ColumnDefinitions="*,4,*,4,Auto">
-          <TextBox Grid.Column="0" x:Name="ManualUserBox" PlaceholderText="Username" FontSize="11.5" Height="28" />
-          <TextBox Grid.Column="2" x:Name="ManualPassBox" PasswordChar="•" PlaceholderText="Password" FontSize="11.5" Height="28" />
-          <Button Grid.Column="4" Click="AddManualSlot_Click" Classes="dock-btn" Height="28" Padding="8,0">
-            <TextBlock Text="Add" FontSize="11.5" />
-          </Button>
-        </Grid>
-      </StackPanel>
-    </Border>
-
-    <Border Grid.Row="3"
-            MinHeight="96"
-            ClipToBounds="True"
-            Background="#17181B"
-            BorderBrush="#14FFFFFF"
-            BorderThickness="1"
-            CornerRadius="10"
-            Padding="4">
-      <Grid RowDefinitions="Auto,*">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,8,4">
-          <TextBlock Grid.Column="0" Text="Squad roster" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1"
-                     x:Name="HostTelemetryText"
-                     Text="TCP · 0 MB"
-                     FontFamily="Menlo, Monaco, Consolas, monospace"
-                     FontSize="10.5"
-                     Foreground="#8B92A0"
-                     HorizontalAlignment="Right"
-                     VerticalAlignment="Center" />
-        </Grid>
-
-        <ListBox Grid.Row="1"
-                 x:Name="RosterListBox"
-                 Background="Transparent"
-                 BorderThickness="0"
-                 SelectionChanged="RosterListBox_SelectionChanged">
-          <ListBox.Styles>
-            <Style Selector="ListBoxItem">
-              <Setter Property="Padding" Value="6,0" />
-              <Setter Property="MinHeight" Value="40" />
-              <Setter Property="CornerRadius" Value="6" />
-              <Setter Property="Margin" Value="0,1" />
-            </Style>
-            <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-              <Setter Property="Background" Value="#22252C" />
-            </Style>
-          </ListBox.Styles>
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="views:RawTcpSlotItem">
-              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Height="40" Background="Transparent" PointerPressed="SlotRow_PointerPressed" Tag="{Binding}">
-                <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{Binding StatusBrush}" VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="{Binding HeaderName}" FontSize="12" FontWeight="Medium" Foreground="#ECEEF2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <Border IsVisible="{Binding HasBadge}"
-                            Background="#232730"
-                            BorderBrush="#1AFFFFFF"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="4,1"
-                            VerticalAlignment="Center">
-                      <TextBlock Text="{Binding BadgeText}" FontSize="10" Foreground="#CBD5E1" />
-                    </Border>
-                  </StackPanel>
-                  <TextBlock FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="10.5" Foreground="#8B92A0" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding MapText}" />
-                    <Run Text=" · HP " />
-                    <Run Text="{Binding HpText}" />
-                  </TextBlock>
-                </StackPanel>
-
-                <Button Grid.Column="2" Click="ToggleSlotRun_Click" Tag="{Binding}" Classes="icon-btn" VerticalAlignment="Center"
-                        ToolTip.Tip="Start / Stop this account">
-                  <materialIcons:MaterialIcon Kind="{Binding ActionIconKind}" Width="15" Height="15" Foreground="#9CA3AF" />
-                </Button>
-                <Button Grid.Column="3" Click="SlotMenu_Click" Tag="{Binding}" Classes="icon-btn" VerticalAlignment="Center"
-                        ToolTip.Tip="Account options (Role, Class, Goto, Log, Remove)">
-                  <materialIcons:MaterialIcon Kind="DotsHorizontal" Width="15" Height="15" Foreground="#9CA3AF" />
-                </Button>
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <ScrollViewer Grid.Row="1"
+                      x:Name="LogScrollViewer"
+                      Padding="7,6"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <SelectableTextBlock x:Name="LogOutputBox"
+                               TextWrapping="Wrap"
+                               FontFamily="Menlo, Monaco, Consolas, monospace"
+                               FontSize="10"
+                               Foreground="#CBD5E1"
+                               Background="Transparent" />
+        </ScrollViewer>
       </Grid>
-    </Border>
 
-    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="4,0">
-      <TextBlock Grid.Column="0" x:Name="LogHeaderText" Text="Log · All squad" FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" />
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-        <Button Click="ShowAllLogs_Click" Classes="dock-btn" Height="24" Padding="8,0">
-          <TextBlock Text="All" FontSize="11" VerticalAlignment="Center" />
-        </Button>
-        <Button Click="OpenLogs_Click" Classes="icon-btn" Width="24" Height="24" ToolTip.Tip="Open raw_tcp_logs folder">
-          <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="14" Height="14" Foreground="#9CA3AF" />
-        </Button>
-        <Button Click="ClearLog_Click" Classes="icon-btn" Width="24" Height="24" ToolTip.Tip="Clear log view">
-          <materialIcons:MaterialIcon Kind="DeleteOutline" Width="14" Height="14" Foreground="#9CA3AF" />
-        </Button>
-      </StackPanel>
+      <Border Grid.Row="3"
+              Background="#101217"
+              BorderBrush="#1A1D24"
+              BorderThickness="0,1,0,0"
+              Height="24"
+              Padding="8,0">
+        <TextBlock x:Name="FooterSummaryText"
+                   Text="Ready · SKADI v2.5"
+                   FontFamily="Menlo, Monaco, Consolas, monospace"
+                   FontSize="9.5"
+                   Foreground="#7E8796"
+                   TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" />
+      </Border>
     </Grid>
-
-    <Border Grid.Row="5"
-            Background="#0C0D0F"
-            BorderBrush="#14FFFFFF"
-            BorderThickness="1"
-            CornerRadius="8"
-            Padding="8">
-      <ScrollViewer x:Name="LogScrollViewer"
-                    VerticalScrollBarVisibility="Auto"
-                    HorizontalScrollBarVisibility="Disabled">
-        <SelectableTextBlock x:Name="LogOutputBox"
-                             TextWrapping="Wrap"
-                             FontFamily="Menlo, Monaco, Consolas, monospace"
-                             FontSize="10.5"
-                             Foreground="#D1D5DB"
-                             Background="Transparent" />
-      </ScrollViewer>
-    </Border>
-
-    <TextBlock Grid.Row="6" x:Name="FooterSummaryText"
-               Text="Ready · SKADI v2.4 (up to 7 accounts)"
-               FontFamily="Menlo, Monaco, Consolas, monospace"
-               FontSize="10.5"
-               Foreground="#8B92A0"
-               TextTrimming="CharacterEllipsis" />
 
   </Grid>
 </Window>

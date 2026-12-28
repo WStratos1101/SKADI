@@ -1,17 +1,16 @@
 // © 2026 Wstratos & Nguyen Gia Bao. All rights reserved.
 // SKADI Assistant — Proprietary (LICENSE-SKADI). Canonical repo: https://github.com/WStratos1101/SKADI
 
-using Skua.App.Avalonia.Flash;
-
 using MacSkua.Skadi.Flash.Protocol;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Skua.App.Avalonia.Bridges.Skadi;
+using Skua.App.Avalonia.Flash;
 using Skua.Core.Flash;
 using Skua.Core.Interfaces;
 using Skua.Core.Utils;
 using System;
 using System.Collections.Concurrent;
-using Skua.App.Avalonia.Bridges.Skadi;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -35,6 +34,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
     private readonly Dictionary<int, JObject> _houseItems = new();
     private readonly Dictionary<int, JObject> _tempItems = new();
     private readonly Dictionary<int, JObject> _bankItems = new();
+    private readonly Dictionary<int, JObject> _knownDropItems = new();
     private readonly Dictionary<string, JObject> _selfAuras = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, Dictionary<string, JObject>> _otherPlayerAuras = new();
     private readonly Dictionary<int, Dictionary<string, JObject>> _monAuras = new();
@@ -103,7 +103,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
     private int _bagSlots = 50;
     private int _bankSlots = 50;
     private int _houseSlots = 20;
-    private int _upgDays;
+    private int _upgDays = -1;
     private int _accessLevel = 1;
     private int _curCp;
     private int _cpToRank = 100;
@@ -131,7 +131,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
     public event Action<string>? LogEmitted;
     public event Action<string>? RawPacketReceived;
 
-    public bool IsWorldLoaded => _isLoggedIn && !string.IsNullOrEmpty(_username);
+    public bool IsWorldLoaded => _isLoggedIn && _isConnected && _inventoryLoaded && !string.IsNullOrEmpty(_mapName) && !string.IsNullOrEmpty(_username);
     public bool IsConnected => _isConnected && (_sfs?.IsConnected ?? false);
     public string ActiveUsername => _username;
     public string ActiveServerName => _serverName;
@@ -197,7 +197,8 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 }
             }
 
-            AqwServerInfo? server = AqwHttpClient.SelectServer(login.Servers, _serverName);
+            bool isMember = login.UpgradeDays >= 0 || _upgDays >= 0;
+            AqwServerInfo? server = AqwHttpClient.SelectServer(login.Servers, _serverName, isMember);
             if (server is null)
             {
                 string err = $"No online server matching '{_serverName}'.";
@@ -208,6 +209,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             _username = login.Username;
             _uid = login.UserId;
             _charId = login.UserId;
+            _upgDays = login.UpgradeDays;
             _sToken = login.Token;
             _serverIp = server.Ip;
             _serverName = server.Name;
@@ -665,7 +667,11 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 ParseBankTransfer(o, toInv: false);
                 break;
             case "bankSwap":
+            case "bankSwapInv":
                 ParseBankSwap(o);
+                break;
+            case "serverUseItem":
+                ParseServerUseItem(o);
                 break;
             case "moveToArea":
                 ParseMoveToArea(o);
@@ -694,6 +700,9 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             case "unequipItem":
                 ParseUnequipItem(o);
                 break;
+            case "dropItem":
+                ParseDropItem(o);
+                break;
             case "addItems":
             case "getDrop":
                 ParseAddItems(o);
@@ -713,7 +722,17 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 ParseEnhanceItem(o);
                 break;
             case "getQuests":
+            case "getQuests2":
                 ParseGetQuests(o);
+                break;
+            case "forceEquipItem":
+                ParseEquipItem(o);
+                break;
+            case "forceAddItem":
+                ParseAddItems(o);
+                break;
+            case "removeTempItem":
+                ParseRemoveTempItem(o);
                 break;
             case "acceptQuest":
                 ParseAcceptQuest(o);
@@ -723,6 +742,9 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 break;
             case "updateQuest":
                 ParseUpdateQuest(o);
+                break;
+            case "setAchievement":
+                ParseSetAchievement(o);
                 break;
             case "loadShop":
                 lock (_stateLock)
@@ -995,6 +1017,8 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         }
         int id = o["ItemID"]?.Value<int>() ?? 0;
         if (id <= 0) return;
+        JObject? movedToBank = null;
+        int movedToBankQty = 0;
         lock (_stateLock)
         {
             if (toInv)
@@ -1010,10 +1034,27 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 if (_inventory.Remove(id, out JObject? item) || _houseItems.Remove(id, out item))
                 {
                     _bankItems[id] = item;
+                    movedToBank = (JObject)item.DeepClone();
+                    movedToBankQty = item["iQty"]?.Value<int>() ?? 1;
                     if (_equippedConsumableItemId == id)
                         _equippedConsumableItemId = 0;
                 }
             }
+        }
+
+        if (movedToBank is not null)
+        {
+            try
+            {
+                var bankItem = movedToBank.ToObject<Skua.Core.Models.Items.ItemBase>();
+                if (bankItem is not null)
+                {
+                    CommunityToolkit.Mvvm.Messaging.StrongReferenceMessenger.Default.Send<Skua.Core.Messaging.ItemAddedToBankMessage, int>(
+                        new(bankItem, movedToBankQty),
+                        (int)Skua.Core.Messaging.MessageChannels.GameEvents);
+                }
+            }
+            catch { }
         }
     }
 
@@ -1024,8 +1065,10 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             RequestInventoryResyncIfNeeded("bankSwap rejected");
             return;
         }
-        int invId = o["invItemID"]?.Value<int>() ?? o["InvItemID"]?.Value<int>() ?? 0;
-        int bankId = o["bankItemID"]?.Value<int>() ?? o["BankItemID"]?.Value<int>() ?? 0;
+        int invId = o["invItemID"]?.Value<int>() ?? o["InvItemID"]?.Value<int>()
+            ?? o["invItem"]?["ItemID"]?.Value<int>() ?? 0;
+        int bankId = o["bankItemID"]?.Value<int>() ?? o["BankItemID"]?.Value<int>()
+            ?? o["bankItem"]?["ItemID"]?.Value<int>() ?? 0;
         if (invId <= 0 || bankId <= 0) return;
         lock (_stateLock)
         {
@@ -1693,8 +1736,28 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         }
     }
 
+    private void ParseDropItem(JObject o)
+    {
+        if (o["items"] is not JObject itemsObj)
+            return;
+
+        lock (_stateLock)
+        {
+            foreach (JProperty prop in itemsObj.Properties())
+            {
+                if (prop.Value is not JObject it) continue;
+                int id = it["ItemID"]?.Value<int>() ?? (int.TryParse(prop.Name, out int pId) ? pId : 0);
+                if (id > 0)
+                    _knownDropItems[id] = (JObject)it.DeepClone();
+            }
+        }
+    }
+
     private void ParseAddItems(JObject o)
     {
+        if (o["bSuccess"]?.Value<int>() == 0 || o["bitSuccess"]?.Value<int>() == 0)
+            return;
+
         lock (_stateLock)
         {
             if (o["items"] is JObject itemsObj)
@@ -1712,10 +1775,41 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             else if (o["ItemID"] is not null)
             {
                 int id = o["ItemID"]!.Value<int>();
-                bool isTemp = o["bTemp"]?.Value<int>() == 1 || o["bTemp"]?.Value<bool>() == true;
-                bool isHouse = o["bHouse"]?.Value<int>() == 1 || o["bHouse"]?.Value<bool>() == true;
-                UpsertInventoryItemLocked(id, o, isTemp, isHouse);
+                JObject merged = o;
+                if (_knownDropItems.TryGetValue(id, out JObject? cachedDrop) &&
+                    string.IsNullOrWhiteSpace(o["sName"]?.Value<string>()))
+                {
+                    merged = (JObject)cachedDrop.DeepClone();
+                    foreach (JProperty prop in o.Properties())
+                        merged[prop.Name] = prop.Value.DeepClone();
+                }
+
+                bool isBank = merged["bBank"]?.Value<int>() == 1 || merged["bBank"]?.Value<bool>() == true;
+                bool isTemp = merged["bTemp"]?.Value<int>() == 1 || merged["bTemp"]?.Value<bool>() == true;
+                bool isHouse = merged["bHouse"]?.Value<int>() == 1 || merged["bHouse"]?.Value<bool>() == true;
+                if (isBank && !isTemp)
+                {
+                    int addQty = merged["iQtyNow"]?.Value<int>() ?? merged["iQty"]?.Value<int>() ?? 1;
+                    if (_bankItems.TryGetValue(id, out JObject? existingBank))
+                    {
+                        existingBank["iQty"] = merged["iQtyNow"]?.Value<int>()
+                            ?? ((existingBank["iQty"]?.Value<int>() ?? 0) + (merged["iQty"]?.Value<int>() ?? 1));
+                    }
+                    else if (addQty > 0)
+                    {
+                        JObject clone = (JObject)merged.DeepClone();
+                        clone["ItemID"] = id;
+                        clone["iQty"] = addQty;
+                        _bankItems[id] = clone;
+                    }
+                }
+                else
+                {
+                    UpsertInventoryItemLocked(id, merged, isTemp, isHouse);
+                }
             }
+
+            RecomputeQuestStatusesLocked();
         }
     }
 
@@ -1826,6 +1920,59 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         }
     }
 
+    private void ParseRemoveTempItem(JObject o)
+    {
+        int id = o["ItemID"]?.Value<int>() ?? 0;
+        int qty = o["iQty"]?.Value<int>() ?? 1;
+        if (id <= 0) return;
+        lock (_stateLock)
+        {
+            if (_tempItems.TryGetValue(id, out JObject? tmp))
+            {
+                int rem = (tmp["iQty"]?.Value<int>() ?? 1) - Math.Max(1, qty);
+                if (rem <= 0) _tempItems.Remove(id);
+                else tmp["iQty"] = rem;
+            }
+            RecomputeQuestStatusesLocked();
+        }
+    }
+
+    private void ParseServerUseItem(JObject o)
+    {
+        if (o["bSuccess"]?.Value<int>() == 0 || o["bitSuccess"]?.Value<int>() == 0)
+            return;
+
+        lock (_stateLock)
+        {
+            foreach (string boostKey in new[] { "iBoostG", "iBoostCP", "iBoostRep", "iBoostXP" })
+            {
+                if (o[boostKey] is not null)
+                    _objData[boostKey] = o[boostKey]!.DeepClone();
+            }
+
+            string op = o["sOp"]?.Value<string>() ?? o["op"]?.Value<string>() ?? string.Empty;
+            if (o["sType"] is JToken stTok && stTok.Type == JTokenType.String)
+            {
+                string boostType = stTok.Value<string>() ?? string.Empty;
+                int secs = o["iSecs"]?.Value<int>() ?? o["iSecsLeft"]?.Value<int>() ?? (op == "-" ? 0 : 3600);
+                string? mappedField = boostType.ToLowerInvariant() switch
+                {
+                    "gold" or "g" => "iBoostG",
+                    "cp" or "class" => "iBoostCP",
+                    "rep" or "reputation" => "iBoostRep",
+                    "xp" or "exp" => "iBoostXP",
+                    _ => null
+                };
+                if (mappedField is not null)
+                    _objData[mappedField] = secs;
+            }
+
+            int itemId = o["ItemID"]?.Value<int>() ?? 0;
+            if (itemId > 0 && op != "-")
+                ConsumeInventoryItemLocked(itemId, 1, includeTemp: false, includeHouse: false);
+        }
+    }
+
     private void ParseEnhanceItem(JObject o)
     {
         bool ok = o["bitSuccess"]?.Value<int>() == 1 || o["bSuccess"]?.Value<int>() == 1;
@@ -1898,13 +2045,24 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             foreach (JProperty prop in qObj.Properties())
             {
                 if (prop.Value is JObject q && int.TryParse(prop.Name, out int qid))
-                    _questTree[qid] = (JObject)q.DeepClone();
+                {
+                    string? prevStatus = _questTree.TryGetValue(qid, out JObject? existing)
+                        ? existing["status"]?.Value<string>()
+                        : null;
+                    JObject clone = (JObject)q.DeepClone();
+                    if (string.IsNullOrEmpty(clone["status"]?.Value<string>()) && !string.IsNullOrEmpty(prevStatus))
+                        clone["status"] = prevStatus;
+                    _questTree[qid] = clone;
+                }
             }
+            RecomputeQuestStatusesLocked();
         }
     }
 
     private void ParseAcceptQuest(JObject o)
     {
+        if (o["bSuccess"]?.Value<int>() == 0 || o["bitSuccess"]?.Value<int>() == 0)
+            return;
         int qid = o["QuestID"]?.Value<int>() ?? 0;
         if (qid <= 0) return;
         lock (_stateLock)
@@ -1915,13 +2073,78 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 _questTree[qid] = q;
             }
             q["status"] = "p";
+            RecomputeQuestStatusesLocked();
         }
+    }
+
+    private void RecomputeQuestStatusesLocked()
+    {
+        foreach (JObject q in _questTree.Values)
+        {
+            string? st = q["status"]?.Value<string>();
+            if (!string.Equals(st, "p", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(st, "c", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (q["turnin"] is not JArray turnins || turnins.Count == 0)
+            {
+                q["status"] = "p";
+                continue;
+            }
+
+            bool allMet = true;
+            foreach (JToken tok in turnins)
+            {
+                if (tok is not JObject req) continue;
+                int reqId = req["ItemID"]?.Value<int>() ?? 0;
+                int reqQty = Math.Max(1, req["iQty"]?.Value<int>() ?? 1);
+                if (reqId <= 0) continue;
+                if (GetOwnedQuantityForQuestLocked(reqId) < reqQty)
+                {
+                    allMet = false;
+                    break;
+                }
+            }
+
+            if (allMet && q["oReqd"] is JObject acceptReqs)
+            {
+                foreach (JProperty prop in acceptReqs.Properties())
+                {
+                    if (prop.Value is not JObject req) continue;
+                    int reqId = req["ItemID"]?.Value<int>() ?? (int.TryParse(prop.Name, out int parsedId) ? parsedId : 0);
+                    int reqQty = Math.Max(1, req["iQty"]?.Value<int>() ?? 1);
+                    if (reqId <= 0) continue;
+                    if (GetOwnedQuantityForQuestLocked(reqId) < reqQty)
+                    {
+                        allMet = false;
+                        break;
+                    }
+                }
+            }
+
+            q["status"] = allMet ? "c" : "p";
+        }
+    }
+
+    private int GetOwnedQuantityForQuestLocked(int itemId)
+    {
+        int total = 0;
+        if (_inventory.TryGetValue(itemId, out JObject? inv))
+            total += inv["iQty"]?.Value<int>() ?? 1;
+        if (_tempItems.TryGetValue(itemId, out JObject? tmp))
+            total += tmp["iQty"]?.Value<int>() ?? 1;
+        return total;
     }
 
     private void ParseCompleteQuest(JObject o)
     {
         if (o["bSuccess"]?.Value<int>() == 0 || o["bitSuccess"]?.Value<int>() == 0)
         {
+            string msg = o["sMsg"]?.Value<string>() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(msg))
+                EmitLog($"[Quest] ccqr rejected: {msg}");
             RequestInventoryResyncIfNeeded("ccqr rejected");
             return;
         }
@@ -1932,6 +2155,23 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             if (qid > 0 && _questTree.TryGetValue(qid, out JObject? q))
             {
                 q["status"] = null;
+                string qField = q["sField"]?.Value<string>() ?? string.Empty;
+                int qIndex = q["iIndex"]?.Value<int>() ?? -1;
+                if (!string.IsNullOrWhiteSpace(qField) && qIndex >= 0 && qIndex < 63)
+                {
+                    long curMask = qField switch
+                    {
+                        "ia0" => _ia0,
+                        "ia1" => _ia1,
+                        "id0" => _id0,
+                        _ => _objData[qField]?.Value<long>() ?? 0
+                    };
+                    long nextMask = curMask | (1L << qIndex);
+                    if (qField == "ia0") _ia0 = nextMask;
+                    else if (qField == "ia1") _ia1 = nextMask;
+                    else if (qField == "id0") _id0 = nextMask;
+                    _objData[qField] = nextMask;
+                }
                 if (q["turnin"] is JArray reqs)
                 {
                     foreach (JToken tok in reqs)
@@ -1944,6 +2184,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                     }
                 }
             }
+            RecomputeQuestStatusesLocked();
         }
     }
 
@@ -1960,6 +2201,37 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             char[] chars = _strQuests.ToCharArray();
             chars[idx] = encoded;
             _strQuests = new string(chars);
+        }
+    }
+
+    private void ParseSetAchievement(JObject o)
+    {
+        string field = o["field"]?.Value<string>() ?? o["sField"]?.Value<string>() ?? string.Empty;
+        int idx = o["id"]?.Value<int>() ?? o["index"]?.Value<int>() ?? o["iIndex"]?.Value<int>() ?? -1;
+        int val = o["value"]?.Value<int>() ?? o["iValue"]?.Value<int>() ?? 1;
+        if (string.IsNullOrWhiteSpace(field) || idx < 0 || idx >= 63)
+            return;
+
+        lock (_stateLock)
+        {
+            long current = field switch
+            {
+                "ia0" => _ia0,
+                "ia1" => _ia1,
+                "id0" => _id0,
+                _ => _objData[field]?.Value<long>() ?? 0
+            };
+
+            long bit = 1L << idx;
+            long updated = val > 0 ? (current | bit) : (current & ~bit);
+
+            switch (field)
+            {
+                case "ia0": _ia0 = updated; break;
+                case "ia1": _ia1 = updated; break;
+                case "id0": _id0 = updated; break;
+            }
+            _objData[field] = updated;
         }
     }
 
@@ -2193,8 +2465,8 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             case "lnkGetValue":
             {
                 int id = ArgInt(args, 0);
-                string path;
-                lock (_stateLock) { _lnkPaths.TryGetValue(id, out path!); }
+                string? path;
+                lock (_stateLock) { _lnkPaths.TryGetValue(id, out path); }
                 return string.IsNullOrEmpty(path) ? "null" : ResolveGameObjectJson(path);
             }
             case "lnkSetValue":
@@ -2205,10 +2477,48 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 if (!string.IsNullOrEmpty(path)) SetGameObjectValue(path, args.Length > 1 ? args[1] : null);
                 return null;
             }
+            case "lnkGetChild":
+            {
+                int parentId = ArgInt(args, 0);
+                string child = ArgStr(args, 1);
+                int childId = Interlocked.Increment(ref _lnkIdCounter);
+                lock (_stateLock)
+                {
+                    string parentPath = _lnkPaths.TryGetValue(parentId, out string? p) && !string.IsNullOrEmpty(p) ? p : string.Empty;
+                    _lnkPaths[childId] = string.IsNullOrEmpty(parentPath) ? child : $"{parentPath}.{child}";
+                }
+                return childId;
+            }
+            case "lnkDeleteChild":
+                return null;
+            case "lnkGetArray":
+            {
+                int arrId = ArgInt(args, 0);
+                int idx = ArgInt(args, 1);
+                int elemId = Interlocked.Increment(ref _lnkIdCounter);
+                lock (_stateLock)
+                {
+                    string arrPath = _lnkPaths.TryGetValue(arrId, out string? p) && !string.IsNullOrEmpty(p) ? p : string.Empty;
+                    _lnkPaths[elemId] = $"{arrPath}[{idx}]";
+                }
+                return elemId;
+            }
+            case "lnkSetArray":
+            {
+                int arrId = ArgInt(args, 0);
+                int idx = ArgInt(args, 1);
+                string? arrPath;
+                lock (_stateLock) { _lnkPaths.TryGetValue(arrId, out arrPath); }
+                if (!string.IsNullOrEmpty(arrPath))
+                    SetGameObjectValue($"{arrPath}[{idx}]", args.Length > 2 ? args[2] : null);
+                return null;
+            }
             case "lnkDestroy":
                 lock (_stateLock) { _lnkPaths.Remove(ArgInt(args, 0)); }
                 return null;
 
+            case "isTrue":
+                return true;
             case "isLoggedIn":
                 return _isLoggedIn && IsConnected;
             case "isKicked":
@@ -2216,8 +2526,14 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             case "catchPackets":
             case "killLag":
             case "magnetise":
+            case "magnetize":
             case "infiniteRange":
             case "skipCutscenes":
+            case "disableDeathAd":
+            case "hidePlayers":
+            case "disableFX":
+            case "modEnable":
+            case "modDisable":
             case "killLoginModals":
             case "loadPolicyFile":
             case "loadPolicyFiles":
@@ -2225,6 +2541,39 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             case "resetConnectionState":
             case "rejectExcept":
                 return true;
+            case "gender":
+                lock (_stateLock)
+                {
+                    string g = (_objData["strGender"]?.Value<string>() ?? "M").ToUpperInvariant();
+                    return JsonConvert.SerializeObject(g);
+                }
+            case "getLoadouts":
+                lock (_stateLock)
+                {
+                    JToken? loadouts = _objData["customs"]?["loadouts"];
+                    return loadouts is not null ? loadouts.ToString(Formatting.None) : "{}";
+                }
+            case "getShopItem":
+            {
+                string targetName = ArgStr(args, 0);
+                lock (_stateLock)
+                {
+                    JObject? found = (_shopInfo?["items"] as JArray)?.OfType<JObject>()
+                        .FirstOrDefault(i => string.Equals(i["sName"]?.Value<string>(), targetName, StringComparison.OrdinalIgnoreCase));
+                    return found is not null ? found.ToString(Formatting.None) : "null";
+                }
+            }
+            case "getShopItemByID":
+            {
+                int itemId = ArgInt(args, 0);
+                int shopItemId = ArgInt(args, 1, -1);
+                lock (_stateLock)
+                {
+                    JObject? found = (_shopInfo?["items"] as JArray)?.OfType<JObject>()
+                        .FirstOrDefault(i => i["ItemID"]?.Value<int>() == itemId && (shopItemId <= 0 || i["ShopItemID"]?.Value<int>() == shopItemId));
+                    return found is not null ? found.ToString(Formatting.None) : "null";
+                }
+            }
             case "getActiveModalMessage":
                 return string.Empty;
 
@@ -2771,8 +3120,11 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 int qid = ArgInt(args, 0);
                 lock (_stateLock)
                 {
-                    return _questTree.TryGetValue(qid, out JObject? q) &&
-                           string.Equals(q["status"]?.Value<string>(), "p", StringComparison.OrdinalIgnoreCase);
+                    if (!_questTree.TryGetValue(qid, out JObject? q))
+                        return false;
+                    string? st = q["status"]?.Value<string>();
+                    return string.Equals(st, "p", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(st, "c", StringComparison.OrdinalIgnoreCase);
                 }
             }
 
@@ -2821,7 +3173,37 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 return true;
 
             case "world.maximumQuestTurnIns":
+            {
+                object? qArg = args.FirstOrDefault();
+                int qid = ExtractIntPropFromArg(qArg, "QuestID", 0);
+                if (qid <= 0) qid = ExtractIntPropFromArg(qArg, "ID", ArgInt(args, 0, 0));
+                lock (_stateLock)
+                {
+                    if (qid > 0 && _questTree.TryGetValue(qid, out JObject? q))
+                    {
+                        bool bOnce = q["bOnce"]?.Value<int>() == 1 || q["bOnce"]?.Value<bool>() == true;
+                        string? sField = q["sField"]?.Value<string>();
+                        if (bOnce || !string.IsNullOrWhiteSpace(sField))
+                            return 1;
+
+                        if (q["turnin"] is JArray reqs && reqs.Count > 0)
+                        {
+                            int maxTurnIns = int.MaxValue;
+                            foreach (JObject req in reqs.OfType<JObject>())
+                            {
+                                int reqId = req["ItemID"]?.Value<int>() ?? 0;
+                                int reqQty = Math.Max(1, req["iQty"]?.Value<int>() ?? 1);
+                                if (reqId <= 0) continue;
+                                int owned = GetOwnedQuantityForQuestLocked(reqId);
+                                maxTurnIns = Math.Min(maxTurnIns, owned / reqQty);
+                            }
+                            if (maxTurnIns != int.MaxValue)
+                                return Math.Max(0, maxTurnIns);
+                        }
+                    }
+                }
                 return 1;
+            }
 
             case "world.maximumShopBuys":
             {
@@ -2941,12 +3323,47 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 return "null";
             }
 
+            if (path.StartsWith("world.actions.active[", StringComparison.Ordinal))
+            {
+                int close = path.IndexOf(']');
+                if (close > "world.actions.active[".Length &&
+                    int.TryParse(path.AsSpan("world.actions.active[".Length, close - "world.actions.active[".Length), out int skIdx))
+                {
+                    if (skIdx >= 0 && skIdx < _activeSkills.Count && _activeSkills[skIdx] is JObject skObj)
+                    {
+                        string? sub = close + 1 < path.Length ? path[(close + 1)..].TrimStart('.') : null;
+                        if (string.Equals(sub, "isOK", StringComparison.OrdinalIgnoreCase))
+                        {
+                            long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                            int cd = skObj["cd"]?.Value<int>() ?? 2000;
+                            double effCd = GetEffectiveCooldownMsLocked(skIdx, cd);
+                            long lastTs = skObj["ts"]?.Value<long>() ?? 0;
+                            return ((nowMs - lastTs) >= effCd && !IsSelfIncapacitatedLocked(nowMs)) ? "true" : "false";
+                        }
+                        return ResolveNestedJsonToken(skObj, sub);
+                    }
+                }
+                return "null";
+            }
+
+            if (path.StartsWith("world.myAvatar.objData.", StringComparison.Ordinal) &&
+                path is "world.myAvatar.objData.iBoostG"
+                    or "world.myAvatar.objData.iBoostCP"
+                    or "world.myAvatar.objData.iBoostRep"
+                    or "world.myAvatar.objData.iBoostXP")
+            {
+                string boostField = path["world.myAvatar.objData.".Length..];
+                return (_objData[boostField]?.Value<int>() ?? 0).ToString(CultureInfo.InvariantCulture);
+            }
+
             return path switch
             {
                 "sfc.isConnected" => IsConnected ? "true" : "false",
-                "sfc.myUserName" or "world.strUsername" or "world.myAvatar.objData.strUsername" => JsonConvert.SerializeObject(_username),
+                "sfc.myUserName" or "world.strUsername" or "world.myAvatar.objData.strUsername" or "loginInfo.strUsername" => (_isLoggedIn && _isConnected) ? JsonConvert.SerializeObject(_username) : (!string.IsNullOrEmpty(_username) && path == "loginInfo.strUsername" ? JsonConvert.SerializeObject(_username) : "\"\""),
                 "loginInfo.strPassword" => JsonConvert.SerializeObject(_password),
+                "objLogin.iUpgDays" => _upgDays.ToString(CultureInfo.InvariantCulture),
                 "serverIP" => JsonConvert.SerializeObject(_serverIp),
+                "objServerInfo.sName" or "world.objServerInfo.sName" or "world.rootClass.objServerInfo.sName" => JsonConvert.SerializeObject(_serverName),
                 "serialCmd.servers" => SerializeObjectsArray(_servers),
                 "world.strMapName" => JsonConvert.SerializeObject(_mapName),
                 "world.strAreaName" or "ui.mcInterface.areaList.title.t1.text" => JsonConvert.SerializeObject(_areaName),
@@ -2957,17 +3374,30 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 "world.spawnPoint.strFrame" => JsonConvert.SerializeObject(_spawnCell),
                 "world.spawnPoint.strPad" => JsonConvert.SerializeObject(_spawnPad),
                 "world.WALKSPEED" => _walkSpeed.ToString(CultureInfo.InvariantCulture),
+                "world.SCALE" => "1",
                 "world.areaUsers" => JsonConvert.SerializeObject(_uoTree.Keys.ToList()),
                 "world.areaUsers.length" => _uoTree.Count.ToString(CultureInfo.InvariantCulture),
                 "world.uoTree" => SerializeObjectMap(_uoTree, lowercaseKeys: true),
+                "world.players" => SerializeWorldPlayersForPartyRulesLocked(),
                 "world.map.currentScene.labels" => new JArray(_mapCells.Select(c => new JObject { ["name"] = c })).ToString(Formatting.None),
                 "world.myAvatar.uid" => _uid.ToString(CultureInfo.InvariantCulture),
-                "world.myAvatar.dataLeaf.intHP" or "world.myAvatar.objData.intHP" => _hp.ToString(CultureInfo.InvariantCulture),
+                "world.myAvatar.dataLeaf" => new JObject
+                {
+                    ["intHP"] = (_isLoggedIn && _isConnected) ? _hp : 0,
+                    ["intHPMax"] = _maxHp,
+                    ["intMP"] = _mp,
+                    ["intMPMax"] = _maxMp,
+                    ["intLevel"] = _level,
+                    ["intState"] = (_isLoggedIn && _isConnected) ? _playerState : 0,
+                    ["afk"] = _afk,
+                    ["sta"] = _sta
+                }.ToString(Formatting.None),
+                "world.myAvatar.dataLeaf.intHP" or "world.myAvatar.objData.intHP" => (_isLoggedIn && _isConnected) ? _hp.ToString(CultureInfo.InvariantCulture) : "0",
                 "world.myAvatar.dataLeaf.intHPMax" or "world.myAvatar.objData.intHPMax" => _maxHp.ToString(CultureInfo.InvariantCulture),
                 "world.myAvatar.dataLeaf.intMP" or "world.myAvatar.objData.intMP" => _mp.ToString(CultureInfo.InvariantCulture),
                 "world.myAvatar.dataLeaf.intMPMax" or "world.myAvatar.objData.intMPMax" => _maxMp.ToString(CultureInfo.InvariantCulture),
                 "world.myAvatar.dataLeaf.intLevel" or "world.myAvatar.objData.intLevel" => _level.ToString(CultureInfo.InvariantCulture),
-                "world.myAvatar.dataLeaf.intState" => _playerState.ToString(CultureInfo.InvariantCulture),
+                "world.myAvatar.dataLeaf.intState" => (_isLoggedIn && _isConnected) ? _playerState.ToString(CultureInfo.InvariantCulture) : "0",
                 "world.myAvatar.dataLeaf.afk" => _afk ? "true" : "false",
                 "world.myAvatar.dataLeaf.sta" => _sta.ToString(Formatting.None),
                 "world.myAvatar.objData.intGold" => _gold.ToString(CultureInfo.InvariantCulture),
@@ -2995,13 +3425,19 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 "world.bankinfo.items" => SerializeObjectsArray(_bankItems.Values),
                 "world.myAvatar.iBankCount" => _bankItems.Count.ToString(CultureInfo.InvariantCulture),
                 "world.actions.active" => _activeSkills.ToString(Formatting.None),
-                "world.questTree" => SerializeIntObjectMap(_questTree),
+                "world.actions.active.length" => _activeSkills.Count.ToString(CultureInfo.InvariantCulture),
+                "world.questTree" => SerializeQuestTreeLocked(),
                 "world.shopinfo.items" => (_shopInfo?["items"] as JArray)?.ToString(Formatting.None) ?? "[]",
                 "world.shopinfo.ShopID" => (_shopInfo?["ShopID"]?.Value<int>() ?? 0).ToString(CultureInfo.InvariantCulture),
                 "world.shopinfo.sName" => JsonConvert.SerializeObject(_shopInfo?["sName"]?.Value<string>() ?? string.Empty),
                 "world.myAvatar.target.dataLeaf.intHP" or "world.myAvatar.target.objData.intHP" => GetTargetField("intHP", "0"),
                 "world.myAvatar.target.dataLeaf.intHPMax" or "world.myAvatar.target.objData.intHPMax" => GetTargetField("intHPMax", "0"),
                 "world.myAvatar.target.dataLeaf.strMonName" or "world.myAvatar.target.objData.strMonName" => GetTargetField("strMonName", "\"\""),
+                "world.myAvatar.target.dataLeaf.MonMapID" or "world.myAvatar.target.objData.MonMapID" => GetTargetField("MonMapID", "0"),
+                "world.myAvatar.target.dataLeaf.MonID" or "world.myAvatar.target.objData.MonID" => GetTargetField("MonID", "0"),
+                "world.myAvatar.target.dataLeaf.intState" or "world.myAvatar.target.objData.intState" => GetTargetField("intState", "0"),
+                "world.myAvatar.target.dataLeaf.strFrame" or "world.myAvatar.target.objData.strFrame" => GetTargetField("strFrame", "\"\""),
+                "world.myAvatar.target.dataLeaf.iLvl" or "world.myAvatar.target.objData.iLvl" => GetTargetField("iLvl", "0"),
                 "mcLogin.visible" => _isLoggedIn ? "false" : "true",
                 "mcLogin.sl.iList.numChildren" => _isLoggedIn ? "0" : "13",
                 "mcConnDetail.txtDetail.text" => "\"\"",
@@ -3108,6 +3544,35 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         return sw.ToString();
     }
 
+    private string SerializeWorldPlayersForPartyRulesLocked()
+    {
+        using StringWriter sw = new();
+        using JsonTextWriter jw = new(sw) { Formatting = Formatting.None };
+        jw.WriteStartArray();
+        foreach (JObject uo in _uoTree.Values)
+        {
+            jw.WriteStartObject();
+            jw.WritePropertyName("strFrame");
+            jw.WriteValue(uo["strFrame"]?.Value<string>() ?? _cell);
+            jw.WritePropertyName("dataLeaf");
+            jw.WriteStartObject();
+            jw.WritePropertyName("intHP");
+            jw.WriteValue(uo["intHP"]?.Value<int>() ?? 0);
+            jw.WritePropertyName("intHPMax");
+            jw.WriteValue(uo["intHPMax"]?.Value<int>() ?? 0);
+            jw.WriteEndObject();
+            jw.WriteEndObject();
+        }
+        jw.WriteEndArray();
+        return sw.ToString();
+    }
+
+    private string SerializeQuestTreeLocked()
+    {
+        RecomputeQuestStatusesLocked();
+        return SerializeIntObjectMap(_questTree);
+    }
+
     private static string SerializeIntObjectMap(Dictionary<int, JObject> map)
     {
         using StringWriter sw = new();
@@ -3160,9 +3625,17 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         lock (_stateLock)
         {
             if (path.StartsWith("litePreference.data.", StringComparison.Ordinal))
+            {
                 _litePrefs[path] = value;
+            }
             else if (path == "world.WALKSPEED" && value is not null && int.TryParse(value.ToString(), out int ws))
+            {
                 _walkSpeed = ws;
+            }
+            else if (path.StartsWith("world.actions.active[", StringComparison.Ordinal) &&
+                     path.EndsWith("].ts", StringComparison.Ordinal))
+            {
+            }
         }
     }
 
@@ -3171,22 +3644,33 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         int resolvedId = 0;
         lock (_stateLock)
         {
-            if (monMapId > 0 &&
-                _monsters.TryGetValue(monMapId, out JObject? byId) &&
-                string.Equals(byId["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
-                (byId["intHP"]?.Value<int>() ?? 0) > 0 &&
-                (byId["intState"]?.Value<int>() ?? 1) != 0)
+            if (monMapId > 0)
             {
-                resolvedId = monMapId;
+                JObject? byId = _monsters.Values
+                    .Where(m =>
+                        string.Equals(m["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
+                        (m["intHP"]?.Value<int>() ?? 0) > 0 &&
+                        (m["intState"]?.Value<int>() ?? 1) != 0 &&
+                        ((m["MonMapID"]?.Value<int>() ?? 0) == monMapId || (m["MonID"]?.Value<int>() ?? 0) == monMapId))
+                    .OrderBy(m => m["intHP"]?.Value<int>() ?? int.MaxValue)
+                    .ThenBy(m => m["MonMapID"]?.Value<int>() ?? 0)
+                    .FirstOrDefault();
+                resolvedId = byId?["MonMapID"]?.Value<int>() ?? 0;
             }
             else if (!string.IsNullOrWhiteSpace(name))
             {
                 bool wildcard = name == "*";
-                JObject? match = _monsters.Values.FirstOrDefault(m =>
-                    string.Equals(m["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
-                    (m["intHP"]?.Value<int>() ?? 0) > 0 &&
-                    (m["intState"]?.Value<int>() ?? 1) != 0 &&
-                    (wildcard || (m["strMonName"]?.Value<string>()?.Contains(name, StringComparison.OrdinalIgnoreCase) ?? false)));
+                string trimmedName = name.Trim();
+                JObject? match = _monsters.Values
+                    .Where(m =>
+                        string.Equals(m["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
+                        (m["intHP"]?.Value<int>() ?? 0) > 0 &&
+                        (m["intState"]?.Value<int>() ?? 1) != 0 &&
+                        (wildcard || (m["strMonName"]?.Value<string>()?.Contains(trimmedName, StringComparison.OrdinalIgnoreCase) ?? false)))
+                    .OrderBy(m => !wildcard && string.Equals(m["strMonName"]?.Value<string>()?.Trim(), trimmedName, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                    .ThenBy(m => m["intHP"]?.Value<int>() ?? int.MaxValue)
+                    .ThenBy(m => m["MonMapID"]?.Value<int>() ?? 0)
+                    .FirstOrDefault();
                 resolvedId = match?["MonMapID"]?.Value<int>() ?? 0;
             }
         }
@@ -3261,8 +3745,41 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 return false;
 
             long lastTs = sk["ts"]?.Value<long>() ?? 0;
-            return (nowMs - lastTs) >= effectiveCd;
+            if ((nowMs - lastTs) < effectiveCd)
+                return false;
+
+            string tgt = sk["tgt"]?.Value<string>() ?? "h";
+            string nam = sk["nam"]?.Value<string>() ?? string.Empty;
+            bool isHostile = tgt.Equals("h", StringComparison.OrdinalIgnoreCase) ||
+                (index == 5 && (nam.Contains("Enrage", StringComparison.OrdinalIgnoreCase) || nam.Contains("Decay", StringComparison.OrdinalIgnoreCase)));
+            if (isHostile && !HasAnyLivingMonsterInCurrentCellLocked())
+                return false;
+
+            return true;
         }
+    }
+
+    private bool HasAnyLivingMonsterInCurrentCellLocked()
+    {
+        if (_targetMonMapId > 0 &&
+            _monsters.TryGetValue(_targetMonMapId, out JObject? primary) &&
+            string.Equals(primary["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
+            (primary["intHP"]?.Value<int>() ?? 0) > 0 &&
+            (primary["intState"]?.Value<int>() ?? 1) != 0)
+        {
+            return true;
+        }
+
+        foreach (JObject m in _monsters.Values)
+        {
+            if (string.Equals(m["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
+                (m["intHP"]?.Value<int>() ?? 0) > 0 &&
+                (m["intState"]?.Value<int>() ?? 1) != 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private bool UseSkill(int index)
@@ -4009,10 +4526,14 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         _houseItems.Clear();
         _tempItems.Clear();
         _bankItems.Clear();
+        _knownDropItems.Clear();
         _selfAuras.Clear();
         _otherPlayerAuras.Clear();
         _monAuras.Clear();
         _factions.Clear();
+        _lnkPaths.Clear();
+        _pendingCraftInputs.Clear();
+        _pendingQuestTurnIns.Clear();
         _mapCells.Clear();
         _mapCells.Add("Enter");
         _shopInfo = null;

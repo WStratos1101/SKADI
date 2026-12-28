@@ -1,8 +1,10 @@
 // © 2026 Wstratos & Nguyen Gia Bao. All rights reserved.
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.DependencyInjection;
@@ -77,10 +79,13 @@ public partial class RawTcpRunnerWindow : Window
     private readonly string _sessionLogPath;
     private StreamWriter? _sessionLogWriter;
     private int _logFlushTickCount;
+    private static readonly IBrush BrandActiveBorderBrush = new SolidColorBrush(Color.Parse("#E11D48")).ToImmutable();
+    private static readonly IBrush BrandIdleBorderBrush = new SolidColorBrush(Color.Parse("#2A2E39")).ToImmutable();
+
     private string? _loadedBotPath;
     private RawTcpSlotItem? _selectedSlot;
-    private bool _configExpanded = true;
-    private bool _seeMoreExpanded;
+    private bool _addDrawerExpanded;
+    private bool _disposed;
     private int _logDirtyFlag;
     private int _scrollPending;
     private string _lastRenderedLogText = string.Empty;
@@ -88,6 +93,7 @@ public partial class RawTcpRunnerWindow : Window
     private int _sameRoomNumber;
     private bool _initializing = true;
     private DispatcherTimer? _logFlushTimer;
+    private CancellationTokenSource? _startAllCts;
 
     public bool HasConfiguredSlots => _slots.Count > 0;
 
@@ -145,7 +151,11 @@ public partial class RawTcpRunnerWindow : Window
         catch { }
 
         RosterListBox.ItemsSource = _slots;
-        _slots.CollectionChanged += (_, _) => UpdateSquadCounters();
+        _slots.CollectionChanged += (_, _) =>
+        {
+            ReindexSlots();
+            UpdateSquadCounters();
+        };
 
         PopulateServers(
             FallbackServerNames.Select(n => new ServerChoice(n, n)).ToList(),
@@ -172,6 +182,7 @@ public partial class RawTcpRunnerWindow : Window
         };
         LoadInlineSettingsFromModel();
         LoadSavedAccounts();
+        RestoreSavedSquadAccounts();
         RefreshLeaders();
         ApplyModeUi(_settings.Mode, pushToBackends: false);
         ApplyPresetUi(_settings.AssistPreset, pushToBackends: false);
@@ -204,23 +215,64 @@ public partial class RawTcpRunnerWindow : Window
             catch { }
         };
         _logFlushTimer.Start();
-        Closed += (_, _) =>
+        Closed += (_, _) => CleanupResources();
+    }
+
+    public Control GetEmbeddedLeftDock()
+    {
+        if (LeftDockPanel.Parent == StandaloneRootGrid)
+            StandaloneRootGrid.Children.Remove(LeftDockPanel);
+        return LeftDockPanel;
+    }
+
+    public Control GetEmbeddedRightDock()
+    {
+        if (RightDockPanel.Parent == StandaloneRootGrid)
+            StandaloneRootGrid.Children.Remove(RightDockPanel);
+        return RightDockPanel;
+    }
+
+    public async void OnDockVisibilityChanged(bool visible)
+    {
+        if (!visible)
+            return;
+
+        LoadSavedAccounts();
+        RefreshLeaders();
+        await RefreshServersAsync();
+    }
+
+    public void ShutdownAndClose()
+    {
+        CleanupResources();
+        try
         {
-            _logFlushTimer?.Stop();
-            _settings.Save();
-            ShutdownAllBackends();
+            if (IsVisible)
+                Close();
+        }
+        catch { }
+    }
+
+    private void CleanupResources()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+
+        _logFlushTimer?.Stop();
+        _settings.Save();
+        ShutdownAllBackends();
 #if !IS_WINDOWS
-            foreach (RawTcpSlotItem s in _slots)
-                s.RpcClient.Dispose();
+        foreach (RawTcpSlotItem s in _slots)
+            s.RpcClient.Dispose();
 #endif
-            try
-            {
-                _sessionLogWriter?.Flush();
-                _sessionLogWriter?.Dispose();
-                _sessionLogWriter = null;
-            }
-            catch { }
-        };
+        try
+        {
+            _sessionLogWriter?.Flush();
+            _sessionLogWriter?.Dispose();
+            _sessionLogWriter = null;
+        }
+        catch { }
     }
 
     private void ModeBot_Click(object? sender, RoutedEventArgs e) => ApplyModeUi(SkadiMode.Bot, pushToBackends: true);
@@ -357,12 +409,33 @@ public partial class RawTcpRunnerWindow : Window
         return assigned;
     }
 
-    private void SeeMore_Click(object? sender, RoutedEventArgs e)
+    private void ToggleAddDrawer_Click(object? sender, RoutedEventArgs e)
     {
-        _seeMoreExpanded = !_seeMoreExpanded;
-        InlineOptionsDrawer.IsVisible = _seeMoreExpanded;
-        SeeMoreIcon.Kind = _seeMoreExpanded ? MaterialIconKind.ChevronUp : MaterialIconKind.ChevronDown;
-        SeeMoreText.Text = _seeMoreExpanded ? "See less" : "See more";
+        SetAddDrawerExpanded(!_addDrawerExpanded);
+    }
+
+    private void SetAddDrawerExpanded(bool expanded)
+    {
+        _addDrawerExpanded = expanded;
+        AddAccountDrawer.IsVisible = expanded;
+        ToggleAddDrawerButton.Classes.Set("active", expanded);
+        ToggleAddDrawerIcon.Kind = expanded ? MaterialIconKind.Close : MaterialIconKind.Plus;
+
+        if (expanded)
+        {
+            AddAccountDrawer.Opacity = 0.55;
+            Dispatcher.UIThread.Post(() => AddAccountDrawer.Opacity = 1.0, DispatcherPriority.Render);
+        }
+        else
+        {
+            ManualAccountRow.IsVisible = false;
+        }
+    }
+
+    private void ReindexSlots()
+    {
+        for (int i = 0; i < _slots.Count; i++)
+            _slots[i].SlotIndex = i + 1;
     }
 
     private void LoadInlineSettingsFromModel()
@@ -558,13 +631,6 @@ public partial class RawTcpRunnerWindow : Window
         _settings.Save();
         _ = PushConfigToAllOnlineSlotsAsync();
         AppendGlobalLog($"[Skill] Squad skill set -> '{cleaned}'.");
-    }
-
-    private void ToggleConfig_Click(object? sender, RoutedEventArgs e)
-    {
-        _configExpanded = !_configExpanded;
-        ConfigDrawer.IsVisible = _configExpanded;
-        ToggleConfigIcon.Kind = _configExpanded ? MaterialIconKind.ChevronUp : MaterialIconKind.ChevronDown;
     }
 
     private void ToggleManual_Click(object? sender, RoutedEventArgs e)
@@ -863,8 +929,66 @@ public partial class RawTcpRunnerWindow : Window
             CustomClass = ov.CustomClass
         });
         RefreshUltraRoleAssignments();
+        SaveSquadAccounts();
         UpdateSquadCounters();
         return true;
+    }
+
+    private void SaveSquadAccounts()
+    {
+        if (_initializing)
+            return;
+        _settings.SquadAccounts = _slots
+            .Select(s => s.Username)
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxSquadSlots)
+            .ToList();
+        _settings.Save();
+    }
+
+    private void RestoreSavedSquadAccounts()
+    {
+        if (_settings.SquadAccounts is not { Count: > 0 })
+            return;
+        try
+        {
+            ISettingsService? settings = Ioc.Default.GetService<ISettingsService>();
+            Dictionary<string, AccountData>? accounts = settings?.Get<Dictionary<string, AccountData>>("ManagedAccounts");
+            if (accounts is null || accounts.Count == 0)
+                return;
+
+            HashSet<string> onlineInLauncher = GetOnlineLauncherAccounts();
+            foreach (string savedUser in _settings.SquadAccounts)
+            {
+                if (_slots.Count >= MaxSquadSlots)
+                    break;
+                if (string.IsNullOrWhiteSpace(savedUser) || onlineInLauncher.Contains(savedUser))
+                    continue;
+                KeyValuePair<string, AccountData> match = accounts.FirstOrDefault(
+                    kv => string.Equals(kv.Key, savedUser, StringComparison.OrdinalIgnoreCase));
+                if (string.IsNullOrWhiteSpace(match.Key) || match.Value is null || string.IsNullOrWhiteSpace(match.Value.Password))
+                    continue;
+                string display = string.IsNullOrWhiteSpace(match.Value.DisplayName) ? match.Key : match.Value.DisplayName;
+                if (onlineInLauncher.Contains(display))
+                    continue;
+                if (_slots.Any(s => string.Equals(s.Username, match.Key, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                SkadiSlotOverride ov = _settings.GetOrCreateSlotOverride(match.Key);
+                _slots.Add(new RawTcpSlotItem
+                {
+                    Username = match.Key,
+                    Password = match.Value.Password,
+                    DisplayName = display,
+                    SlotRole = ov.Role,
+                    UltraRole = ov.UltraRole,
+                    CustomClass = ov.CustomClass
+                });
+            }
+            RefreshUltraRoleAssignments();
+        }
+        catch { }
     }
 
     private void RemoveSlot(RawTcpSlotItem slot)
@@ -876,6 +1000,8 @@ public partial class RawTcpRunnerWindow : Window
         if (_selectedSlot == slot)
             _selectedSlot = null;
         _slots.Remove(slot);
+        RefreshUltraRoleAssignments();
+        SaveSquadAccounts();
         RefreshLogView(forceScrollToBottom: true);
         UpdateSquadCounters();
     }
@@ -888,8 +1014,9 @@ public partial class RawTcpRunnerWindow : Window
 
     private void SlotRow_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed &&
-            sender is Control anchor && anchor.Tag is RawTcpSlotItem slot)
+        if (sender is Control anchor &&
+            e.GetCurrentPoint(anchor).Properties.IsRightButtonPressed &&
+            anchor.Tag is RawTcpSlotItem slot)
         {
             e.Handled = true;
             ShowSlotContextMenu(anchor, slot);
@@ -1087,6 +1214,12 @@ public partial class RawTcpRunnerWindow : Window
         if (_slots.Count == 0)
             return;
 
+        _startAllCts?.Cancel();
+        _startAllCts?.Dispose();
+        CancellationTokenSource cts = new();
+        _startAllCts = cts;
+        CancellationToken startCt = cts.Token;
+
         bool configuredPreStart = calledFromLauncherHost;
         if (!configuredPreStart && _settings.Mode == SkadiMode.Bot &&
             !string.IsNullOrWhiteSpace(_loadedBotPath) && File.Exists(_loadedBotPath) &&
@@ -1096,57 +1229,63 @@ public partial class RawTcpRunnerWindow : Window
             configuredPreStart = true;
         }
 
-        _configExpanded = false;
-        ConfigDrawer.IsVisible = false;
-        ToggleConfigIcon.Kind = MaterialIconKind.ChevronDown;
-
         bool shouldAutoStartBot = _settings.Mode == SkadiMode.Bot && !string.IsNullOrWhiteSpace(_loadedBotPath);
         List<RawTcpSlotItem> list = _slots.ToList();
-        for (int i = 0; i < list.Count; i++)
+        try
         {
-            RawTcpSlotItem slot = list[i];
-            if (!slot.IsRunning)
+            for (int i = 0; i < list.Count; i++)
             {
-                bool configureOnThisFirstSlot = !configuredPreStart && shouldAutoStartBot && i == 0
-                    && !ScriptConfigAlreadyExists(_loadedBotPath);
-                if (configureOnThisFirstSlot)
-                    configuredPreStart = true;
+                if (startCt.IsCancellationRequested)
+                    break;
 
-                TaskCompletionSource<bool>? firstSlotConfigDone = configureOnThisFirstSlot
-                    ? new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)
-                    : null;
-
-                _ = StartSlotAsync(slot, autoStartScript: shouldAutoStartBot, configureOptionsFirst: configureOnThisFirstSlot, onConfigReady: firstSlotConfigDone);
-                if (firstSlotConfigDone is not null)
+                RawTcpSlotItem slot = list[i];
+                if (!slot.IsRunning)
                 {
-                    await Task.WhenAny(firstSlotConfigDone.Task, Task.Delay(35_000));
+                    bool configureOnThisFirstSlot = !configuredPreStart && shouldAutoStartBot && i == 0
+                        && !ScriptConfigAlreadyExists(_loadedBotPath);
+                    if (configureOnThisFirstSlot)
+                        configuredPreStart = true;
+
+                    TaskCompletionSource<bool>? firstSlotConfigDone = configureOnThisFirstSlot
+                        ? new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)
+                        : null;
+
+                    _ = StartSlotAsync(slot, autoStartScript: shouldAutoStartBot, configureOptionsFirst: configureOnThisFirstSlot, onConfigReady: firstSlotConfigDone);
+                    if (firstSlotConfigDone is not null)
+                    {
+                        await Task.WhenAny(firstSlotConfigDone.Task, Task.Delay(35_000, startCt));
+                    }
+                    else if (i < list.Count - 1)
+                    {
+                        await Task.Delay(1800, startCt);
+                    }
                 }
-                else if (i < list.Count - 1)
+                else if (slot.BackendConnected)
                 {
-                    await Task.Delay(1800);
+                    if (shouldAutoStartBot && !string.IsNullOrWhiteSpace(_loadedBotPath))
+                    {
+                        await SendSlotCommandAsync(slot, new { cmd = "skadiSetMode", mode = "Bot" });
+                        _ = LoadAndStartScriptOnSlotAsync(slot, _loadedBotPath);
+                    }
+                    else
+                    {
+                        await PushConfigToSlotAsync(slot);
+                        if (_settings.Mode == SkadiMode.Assist)
+                            await SendSlotCommandAsync(slot, new { cmd = "skadiResumeAssist" });
+                    }
+                    if (i < list.Count - 1)
+                        await Task.Delay(500, startCt);
                 }
             }
-            else if (slot.BackendConnected)
-            {
-                if (shouldAutoStartBot && !string.IsNullOrWhiteSpace(_loadedBotPath))
-                {
-                    await SendSlotCommandAsync(slot, new { cmd = "skadiSetMode", mode = "Bot" });
-                    _ = LoadAndStartScriptOnSlotAsync(slot, _loadedBotPath);
-                }
-                else
-                {
-                    await PushConfigToSlotAsync(slot);
-                    if (_settings.Mode == SkadiMode.Assist)
-                        await SendSlotCommandAsync(slot, new { cmd = "skadiResumeAssist" });
-                }
-                if (i < list.Count - 1)
-                    await Task.Delay(500);
-            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
     public void StopAllFromHost()
     {
+        _startAllCts?.Cancel();
         Dispatcher.UIThread.Post(() =>
         {
             foreach (RawTcpSlotItem slot in _slots)
@@ -1173,9 +1312,14 @@ public partial class RawTcpRunnerWindow : Window
         if (_slots.Count == 0)
         {
             if (AccountPickerCombo.SelectedItem is AccountChoice choice)
+            {
                 TryAddSlot(choice.Username, choice.Password, choice.Username);
+            }
             else
+            {
+                SetAddDrawerExpanded(true);
                 return;
+            }
         }
 
         await StartAllFromHostAsync(calledFromLauncherHost: false);
@@ -1183,11 +1327,12 @@ public partial class RawTcpRunnerWindow : Window
 
     private void ShutdownAllBackends()
     {
+        _startAllCts?.Cancel();
         foreach (RawTcpSlotItem slot in _slots)
             KillSlotBackend(slot);
     }
 
-    private void KillSlotBackend(RawTcpSlotItem slot)
+    private void KillSlotBackend(RawTcpSlotItem slot, bool preserveErrorState = false)
     {
         slot.RunCts?.Cancel();
         int port = slot.BackendPort;
@@ -1202,7 +1347,8 @@ public partial class RawTcpRunnerWindow : Window
         slot.ScriptRunning = false;
         slot.AssistActive = false;
         slot.IsRunning = false;
-        slot.SetState("idle", "Stopped");
+        if (!preserveErrorState)
+            slot.SetState("idle", "Stopped");
         UpdateSquadCounters();
 
         if (port > 0 || proc is not null)
@@ -1418,8 +1564,18 @@ public partial class RawTcpRunnerWindow : Window
                 ? $"[Server] Auto: no Launcher tab logged in yet — using fallback '{server}'."
                 : $"[Server] Auto: detected Launcher server '{server}'.");
         }
-        string? classToEquip = !string.IsNullOrWhiteSpace(slot.CustomClass) ? slot.CustomClass : null;
+        bool isUltraMode = _settings.Mode == SkadiMode.Assist && _settings.AssistPreset == SkadiAssistPreset.Ultra;
+        string? classToEquip = isUltraMode
+            ? null
+            : (!string.IsNullOrWhiteSpace(slot.CustomClass)
+                ? slot.CustomClass
+                : (!string.IsNullOrWhiteSpace(_settings.DefaultClassOverride) ? _settings.DefaultClassOverride : null));
+        SkadiSlotOverride slotOv = _settings.GetOrCreateSlotOverride(slot.Username);
+        string effectiveSkillPreset = !string.IsNullOrWhiteSpace(slotOv.CustomSkillPreset)
+            ? slotOv.CustomSkillPreset
+            : _settings.DefaultSkillPreset;
         int port = AllocateFreePort();
+        bool unexpectedExit = false;
 
         slot.RunCts = new CancellationTokenSource();
         CancellationToken ct = slot.RunCts.Token;
@@ -1536,7 +1692,7 @@ public partial class RawTcpRunnerWindow : Window
             LogForSlot(slot, $"Connected on {server} (full Skua.Core engine ready).");
 
             if (!string.IsNullOrWhiteSpace(classToEquip))
-                await SendSlotCommandAsync(slot, new { cmd = "rawTcpEquipClass", className = classToEquip });
+                await SendSlotCommandAsync(slot, new { cmd = "rawTcpEquipClass", className = classToEquip, skillPreset = effectiveSkillPreset });
 
             await PushConfigToSlotAsync(slot);
 
@@ -1561,12 +1717,22 @@ public partial class RawTcpRunnerWindow : Window
                 await PollSlotStatusAndLogsAsync(slot);
                 await Task.Delay(1500, ct);
             }
+
+            if (!ct.IsCancellationRequested && proc.HasExited && slot.BackendPort == port)
+            {
+                int exitCode = -1;
+                try { exitCode = proc.ExitCode; } catch { }
+                unexpectedExit = true;
+                LogForSlot(slot, $"[Error] Backend exited unexpectedly (code={exitCode}).");
+                slot.SetState("error", "Exited");
+            }
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception ex)
         {
+            unexpectedExit = true;
             LogForSlot(slot, $"[Error] {ex.Message}");
             slot.SetState("error", "Error");
         }
@@ -1574,7 +1740,7 @@ public partial class RawTcpRunnerWindow : Window
         {
             onConfigReady?.TrySetResult(false);
             if (slot.IsRunning)
-                KillSlotBackend(slot);
+                KillSlotBackend(slot, preserveErrorState: unexpectedExit);
         }
     }
 
@@ -1647,7 +1813,9 @@ public partial class RawTcpRunnerWindow : Window
                 int maxHp = r.TryGetProperty("maxHp", out var mh) ? mh.GetInt32() : 0;
                 bool running = r.TryGetProperty("scriptRunning", out var sr) && sr.GetBoolean();
                 bool assistRunning = r.TryGetProperty("assistRunning", out var ar) && ar.GetBoolean();
+                bool loggedIn = !r.TryGetProperty("loggedIn", out var li) || li.GetBoolean();
                 string cls = r.TryGetProperty("className", out var cl) ? (cl.GetString() ?? "") : "";
+                string ultraPhase = r.TryGetProperty("ultraPhase", out var up) ? (up.GetString() ?? "") : "";
                 double gcMb = r.TryGetProperty("gcMb", out var gc) ? gc.GetDouble() : 0;
 
                 if (!string.IsNullOrWhiteSpace(fullMap))
@@ -1659,13 +1827,26 @@ public partial class RawTcpRunnerWindow : Window
                     slot.HpText = maxHp > 0 ? $"{hp}/{maxHp}" : "-";
                     slot.ScriptRunning = running;
                     slot.AssistActive = assistRunning;
+                    bool classChanged = !string.IsNullOrWhiteSpace(cls) &&
+                        !string.Equals(slot.ActiveClassName, cls, StringComparison.OrdinalIgnoreCase);
                     if (!string.IsNullOrWhiteSpace(cls))
                         slot.ActiveClassName = cls;
+                    if (classChanged && _settings.Mode == SkadiMode.Assist && _settings.AssistPreset == SkadiAssistPreset.Ultra)
+                        RefreshUltraRoleAssignments();
                     slot.GcMb = gcMb;
-                    if (running)
+                    if (!loggedIn)
+                        slot.SetState("connecting", "Relogging");
+                    else if (running)
                         slot.SetState("online", "Running Bot");
                     else if (assistRunning)
-                        slot.SetState("assist", "Assist");
+                    {
+                        string assistLabel = _settings.AssistPreset == SkadiAssistPreset.Ultra &&
+                            !string.IsNullOrWhiteSpace(ultraPhase) &&
+                            !ultraPhase.Equals("Idle", StringComparison.OrdinalIgnoreCase)
+                            ? $"Ultra · {ultraPhase}"
+                            : "Assist";
+                        slot.SetState("assist", assistLabel);
+                    }
                     else
                         slot.SetState("online", "Online (TCP)");
 
@@ -1709,11 +1890,15 @@ public partial class RawTcpRunnerWindow : Window
     {
         try
         {
+            IStorageProvider? storage = TopLevel.GetTopLevel(LeftDockPanel)?.StorageProvider ?? StorageProvider;
+            if (storage is null)
+                return;
+
             IStorageFolder? startFolder = Directory.Exists(_scriptsDir)
-                ? await StorageProvider.TryGetFolderFromPathAsync(_scriptsDir)
+                ? await storage.TryGetFolderFromPathAsync(_scriptsDir)
                 : null;
 
-            IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = "Select Bot Script (.cs / .gbot)",
                 AllowMultiple = false,
@@ -1911,8 +2096,8 @@ public partial class RawTcpRunnerWindow : Window
     {
         RawTcpSlotItem? selected = _selectedSlot;
         LogHeaderText.Text = selected is null
-            ? "Log · All squad"
-            : $"Log · {selected.HeaderName}";
+            ? "Console · All squad"
+            : $"Console · {selected.HeaderName}";
 
         string text;
         if (selected is null)
@@ -1947,16 +2132,24 @@ public partial class RawTcpRunnerWindow : Window
         }
     }
 
+    private string? _lastAutoServerLabel;
+
     private void UpdateSquadCounters()
     {
+        SyncAutoServerLabel();
         int running = _slots.Count(s => s.IsRunning);
         SquadCounterText.Text = $"{_slots.Count}/{MaxSquadSlots}";
         AddSlotButton.IsEnabled = _slots.Count < MaxSquadSlots;
 
+        bool hasSlots = _slots.Count > 0;
+        EmptyRosterState.IsVisible = !hasSlots;
+        RosterListBox.IsVisible = hasSlots;
+
         bool anyRunning = running > 0;
         PrimaryRunText.Text = anyRunning ? "Disconnect" : "Start All";
-        PrimaryRunButton.Classes.Set("dock-primary", !anyRunning);
-        PrimaryRunButton.Classes.Set("dock-danger", anyRunning);
+        PrimaryRunButton.Classes.Set("tac-primary", !anyRunning);
+        PrimaryRunButton.Classes.Set("tac-danger", anyRunning);
+        BrandAvatarBorder.BorderBrush = anyRunning ? BrandActiveBorderBrush : BrandIdleBorderBrush;
 
         string leader = GetFollowTarget();
         string modeDesc = _settings.Mode == SkadiMode.Bot
@@ -1968,6 +2161,33 @@ public partial class RawTcpRunnerWindow : Window
         FooterSummaryText.Text = anyRunning
             ? $"{running} active · {modeDesc} · {FormatServerDisplay()}"
             : $"Ready · {modeDesc} · {FormatServerDisplay()}";
+    }
+
+    private void SyncAutoServerLabel()
+    {
+        if (ServerCombo?.ItemsSource is not List<ServerChoice> list || list.Count == 0)
+            return;
+
+        string? detected = _firstTabServerProvider?.Invoke();
+        string desiredLabel = string.IsNullOrWhiteSpace(detected)
+            ? "Auto (Launcher)"
+            : $"Auto ({detected.Trim()})";
+        if (string.Equals(_lastAutoServerLabel, desiredLabel, StringComparison.Ordinal))
+            return;
+
+        _lastAutoServerLabel = desiredLabel;
+        int autoIdx = list.FindIndex(c => string.Equals(c.Name, AutoServerName, StringComparison.OrdinalIgnoreCase));
+        if (autoIdx < 0)
+            return;
+
+        int prevSelected = ServerCombo.SelectedIndex;
+        list[autoIdx] = new ServerChoice(AutoServerName, desiredLabel);
+        bool prevInit = _initializing;
+        _initializing = true;
+        ServerCombo.ItemsSource = null;
+        ServerCombo.ItemsSource = list;
+        ServerCombo.SelectedIndex = prevSelected >= 0 && prevSelected < list.Count ? prevSelected : 0;
+        _initializing = prevInit;
     }
 
     private static int AllocateFreePort()

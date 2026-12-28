@@ -45,6 +45,7 @@ public sealed class SkadiAssistEngine : IDisposable
     private DateTimeOffset _lastReloginUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastDropSyncUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastHealUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastClassEquipAttemptUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _leaderMissingSinceUtc = DateTimeOffset.MinValue;
     private bool _skillStartedByAssist;
     private bool _skillPausedByAssist;
@@ -200,12 +201,34 @@ public sealed class SkadiAssistEngine : IDisposable
         _userPaused = paused;
         if (paused)
         {
+            _counterActive = false;
+            try { _bot.Combat.StopAttacking = false; } catch { }
+            if (!_scriptManager.ScriptRunning)
+            {
+                try { _bot.Combat.CancelAutoAttack(); } catch { }
+                try { _bot.Combat.CancelTarget(); } catch { }
+            }
             PauseAssistSkill();
+            lock (_configLock)
+            {
+                if (_config.Preset == SkadiAssistPreset.Ultra)
+                    _ultraAssist.OnDeactivated(_scriptManager.ScriptRunning);
+            }
             _log("[SKADI:Assist] Paused.");
         }
         else if (_assistEnabled && !_scriptManager.ScriptRunning)
         {
-            ResumeAssistSkill();
+            SkadiAssistConfigPayload snapshot;
+            bool isUltra;
+            lock (_configLock)
+            {
+                snapshot = _config;
+                isUltra = _config.Preset == SkadiAssistPreset.Ultra;
+            }
+            if (isUltra)
+                _ultraAssist.OnActivated(snapshot);
+            else
+                ResumeAssistSkill();
             _log("[SKADI:Assist] Resumed.");
         }
     }
@@ -271,17 +294,20 @@ public sealed class SkadiAssistEngine : IDisposable
                 {
                     if (!_bot.Quests.IsInProgress(questId))
                     {
+                        try { _bot.Quests.EnsureLoad(questId); } catch { }
                         _bot.Quests.Accept(questId);
                         _log($"[SKADI:QuestSync] Auto-accepted quest {questId} (synced from Leader).");
                     }
                 }
                 else if (normalized == "complete")
                 {
-                    if (_bot.Quests.IsInProgress(questId))
-                    {
-                        _bot.Quests.Complete(questId);
+                    try { _bot.Quests.EnsureLoad(questId); } catch { }
+                    bool wasInProgress = _bot.Quests.IsInProgress(questId);
+                    bool completed = _bot.Quests.Complete(questId);
+                    if (completed || wasInProgress)
                         _log($"[SKADI:QuestSync] Auto-completed quest {questId} (synced from Leader).");
-                    }
+                    else
+                        _log($"[SKADI:QuestSync] Sent turn-in for quest {questId} (not tracked locally — synced from Leader).");
                 }
             }
             catch (Exception ex)
@@ -865,12 +891,39 @@ public sealed class SkadiAssistEngine : IDisposable
     {
         try
         {
+            string currentClass = _bot.Flash.GetGameObject<string>("world.myAvatar.objData.strClassName")
+                ?? _bot.Player.CurrentClass?.Name
+                ?? string.Empty;
+
+            int primaryHeal = ResolveClassHealSkillIndex(currentClass);
+            if (primaryHeal > 0 && _bot.Skills.CanUseSkill(primaryHeal))
+            {
+                _bot.Skills.UseSkill(primaryHeal);
+                return;
+            }
             if (_bot.Skills.CanUseSkill(2))
                 _bot.Skills.UseSkill(2);
             else if (_bot.Skills.CanUseSkill(3))
                 _bot.Skills.UseSkill(3);
         }
         catch { }
+    }
+
+    private static int ResolveClassHealSkillIndex(string? className)
+    {
+        if (string.IsNullOrWhiteSpace(className))
+            return 2;
+        string cls = className.Trim().ToLowerInvariant();
+        if (cls.Contains("legion revenant") || cls == "lr" ||
+            cls.Contains("stonecrusher") || cls == "sc" ||
+            cls.Contains("lightcaster") || cls == "lc" ||
+            cls.Contains("dragon of time") || cls == "dot" ||
+            cls.Contains("chaos avenger") || cls == "cav" ||
+            cls.Contains("frostval") || cls == "fb")
+        {
+            return 3;
+        }
+        return 2;
     }
 
     private void EnsureAssistSkillRunning(SkadiAssistConfigPayload cfg, SkadiSlotRole role)
@@ -896,19 +949,26 @@ public sealed class SkadiAssistEngine : IDisposable
         {
             if (!string.Equals(currentClassName, desiredClass, StringComparison.OrdinalIgnoreCase))
             {
-                try
+                if ((DateTimeOffset.UtcNow - _lastClassEquipAttemptUtc).TotalSeconds >= 8.0)
                 {
-                    if (!_bot.Inventory.Contains(desiredClass))
+                    _lastClassEquipAttemptUtc = DateTimeOffset.UtcNow;
+                    try
                     {
-                        _bot.Bank.Open();
-                        Thread.Sleep(350);
-                        if (_bot.Bank.Contains(desiredClass))
-                            _bot.Bank.ToInventory(desiredClass);
+                        if (!_bot.Inventory.Contains(desiredClass))
+                        {
+                            _bot.Bank.Open();
+                            Thread.Sleep(350);
+                            if (_bot.Bank.Contains(desiredClass))
+                                _bot.Bank.ToInventory(desiredClass);
+                        }
+                        if (_bot.Inventory.Contains(desiredClass))
+                            _bot.Inventory.EquipItem(desiredClass);
+                        else
+                            _log($"[SKADI:Assist] Class '{desiredClass}' not owned — keeping '{currentClassName}'.");
                     }
-                    if (_bot.Inventory.Contains(desiredClass))
-                        _bot.Inventory.EquipItem(desiredClass);
+                    catch { }
                 }
-                catch { }
+                desiredClass = !string.IsNullOrWhiteSpace(currentClassName) ? currentClassName : desiredClass;
             }
         }
 

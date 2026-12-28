@@ -29,7 +29,8 @@ public sealed record AqwLoginResult(
     int UserId,
     string Token,
     string? ErrorMessage,
-    IReadOnlyList<AqwServerInfo> Servers);
+    IReadOnlyList<AqwServerInfo> Servers,
+    int UpgradeDays = -1);
 
 public sealed class AqwHttpClient : IDisposable
 {
@@ -99,6 +100,7 @@ public sealed class AqwHttpClient : IDisposable
         CredentialRedactor.RegisterSecret(token);
         string resolvedUser = ReadString(loginEl, "unm", username);
         int userId = ReadInt(loginEl, "userid", 0);
+        int upgDays = ReadInt(loginEl, "iUpgDays", -1);
 
         List<AqwServerInfo> servers = new();
         if (root.TryGetProperty("servers", out JsonElement serversEl) && serversEl.ValueKind == JsonValueKind.Array)
@@ -122,7 +124,8 @@ public sealed class AqwHttpClient : IDisposable
             UserId: userId,
             Token: token,
             ErrorMessage: string.IsNullOrWhiteSpace(token) ? "Empty sToken in login response." : null,
-            Servers: servers);
+            Servers: servers,
+            UpgradeDays: upgDays);
     }
 
     public async Task<(string ClientVersion, string BuildTag)> GetGameVersionInfoAsync(CancellationToken ct = default)
@@ -198,29 +201,35 @@ public sealed class AqwHttpClient : IDisposable
         return (true, body, null);
     }
 
-    public static AqwServerInfo? SelectServer(IReadOnlyList<AqwServerInfo> servers, string? requestedName)
+    public static AqwServerInfo? SelectServer(
+        IReadOnlyList<AqwServerInfo> servers,
+        string? requestedName,
+        bool isMember = false)
     {
         if (servers.Count == 0)
             return null;
 
+        bool IsEligible(AqwServerInfo s) =>
+            s.Online
+            && (!s.UpgradeOnly || isMember)
+            && (isMember || s.MaxPlayers <= 0 || s.PlayerCount < s.MaxPlayers);
+
         if (!string.IsNullOrWhiteSpace(requestedName))
         {
             AqwServerInfo? exact = servers.FirstOrDefault(s =>
-                s.Online && string.Equals(s.Name, requestedName, StringComparison.OrdinalIgnoreCase));
+                IsEligible(s) && string.Equals(s.Name, requestedName, StringComparison.OrdinalIgnoreCase));
             if (exact is not null)
                 return exact;
 
             AqwServerInfo? partial = servers.FirstOrDefault(s =>
-                s.Online && s.Name.Contains(requestedName, StringComparison.OrdinalIgnoreCase));
+                IsEligible(s) && s.Name.Contains(requestedName, StringComparison.OrdinalIgnoreCase));
             if (partial is not null)
                 return partial;
         }
 
         return servers.FirstOrDefault(s =>
-            s.Online &&
-            !s.UpgradeOnly &&
-            !s.Name.Contains("Test", StringComparison.OrdinalIgnoreCase) &&
-            (s.MaxPlayers <= 0 || s.PlayerCount < s.MaxPlayers));
+            IsEligible(s) &&
+            !s.Name.Contains("Test", StringComparison.OrdinalIgnoreCase));
     }
 
     private static AqwServerInfo ParseServer(JsonElement el)
