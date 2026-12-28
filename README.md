@@ -3,16 +3,16 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.5.0
+  version: 2.5.1
   official_release_date: 2026-12-28
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
 
-# SKADI Assistant v2.5.0
+# SKADI Assistant v2.5.1
 
 > [Tiếng Việt](#tiếng-việt) | [English](#english)
 
-Repository mã nguồn chính thức và mốc ghi nhận phát hành của SKADI Assistant `v2.5.0` (2026-12-28).
+Repository mã nguồn chính thức và mốc ghi nhận phát hành của SKADI Assistant `v2.5.1` (2026-12-28).
 
 ---
 
@@ -60,6 +60,7 @@ Mốc thời gian được đối chiếu trực tiếp từ trang Releases củ
 | `v2.3.0` | `MacSkua v2.3.0` | `2026-12-25` | Đồng bộ quest Leader, sửa lỗi `world.uoTree` và vòng lặp `AlwaysGoto` |
 | `v2.4.0` | `MacSkua v2.4.0` | `2026-12-26` (trên MacSkua), `2026-12-27` (repo SKADI độc lập) | Tách rõ chế độ `Bot (.cs)` và `Assistant`, công bố giấy phép độc quyền `LICENSE-SKADI` |
 | `v2.5.0` | `MacSkua v2.5.0` | `2026-12-28` | Tách thành module độc lập `MacSkua.Skadi.dll` (MacSkua x SKADI Assistant), hỗ trợ `.gbot` và `SkadiUltraAssist` |
+| `v2.5.1` | `MacSkua v2.5.0` | `2026-12-28` | Sửa kẹt pause khi `Start All` lại sau `Stop All`, đổi nút ngắt TCP thành `Disconnect`, đồng nhất tên Leader khi đồng bộ quest |
 
 ### Bản quyền & Giấy phép
 - Giấy phép: Độc quyền, Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).
@@ -112,6 +113,7 @@ Timestamps are cross-referenced directly from [MacSkua Releases](https://github.
 | `v2.3.0` | `MacSkua v2.3.0` | `2026-12-25` | Leader quest sync, `world.uoTree` and `AlwaysGoto` fixes |
 | `v2.4.0` | `MacSkua v2.4.0` | `2026-12-26` (MacSkua), `2026-12-27` (standalone SKADI repo) | Split `Bot (.cs)` and `Assistant` modes, published proprietary `LICENSE-SKADI` |
 | `v2.5.0` | `MacSkua v2.5.0` | `2026-12-28` | Separated standalone `MacSkua.Skadi.dll` module (MacSkua x SKADI Assistant), `.gbot` and `SkadiUltraAssist` support |
+| `v2.5.1` | `MacSkua v2.5.0` | `2026-12-28` | Fixed stuck Assist pause on `Start All` after `Stop All`, renamed TCP disconnect button to `Disconnect`, unified Leader lookup in quest sync |
 
 ### License & Ownership
 - License: Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).

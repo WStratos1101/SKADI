@@ -115,6 +115,7 @@ public sealed class SkadiAssistEngine : IDisposable
         if (enableAssist)
         {
             _assistEnabled = true;
+            _userPaused = false;
             _parked = false;
             if (isUltraPreset)
             {

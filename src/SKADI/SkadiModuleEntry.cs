@@ -21,7 +21,7 @@ namespace MacSkua.Skadi;
 
 public sealed class SkadiModuleEntry : ISkadiModule
 {
-    public string ModuleVersion => "2.5.0";
+    public string ModuleVersion => "2.5.1";
     public string CopyrightNotice => "© 2026 Wstratos & Nguyen Gia Bao. All rights reserved. (LICENSE-SKADI)";
 
     public Bitmap? GetToolbarIcon()

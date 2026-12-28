@@ -1136,6 +1136,8 @@ public partial class RawTcpRunnerWindow : Window
                 else
                 {
                     await PushConfigToSlotAsync(slot);
+                    if (_settings.Mode == SkadiMode.Assist)
+                        await SendSlotCommandAsync(slot, new { cmd = "skadiResumeAssist" });
                 }
                 if (i < list.Count - 1)
                     await Task.Delay(500);
@@ -1356,7 +1358,7 @@ public partial class RawTcpRunnerWindow : Window
         if (_settings.Mode != SkadiMode.Assist || !_settings.LootQuest.QuestSync)
             return;
 
-        string configuredLeader = (_settings.Leader ?? string.Empty).Trim();
+        string configuredLeader = GetFollowTarget();
         if (string.IsNullOrWhiteSpace(configuredLeader) ||
             !string.Equals(configuredLeader, leaderUsername.Trim(), StringComparison.OrdinalIgnoreCase))
             return;
@@ -1867,6 +1869,8 @@ public partial class RawTcpRunnerWindow : Window
         {
             if (OperatingSystem.IsMacOS())
                 Process.Start("open", _logDir);
+            else if (OperatingSystem.IsWindows())
+                Process.Start(new ProcessStartInfo("explorer.exe", _logDir) { UseShellExecute = true });
         }
         catch { }
     }
@@ -1950,7 +1954,7 @@ public partial class RawTcpRunnerWindow : Window
         AddSlotButton.IsEnabled = _slots.Count < MaxSquadSlots;
 
         bool anyRunning = running > 0;
-        PrimaryRunText.Text = anyRunning ? "Stop All" : "Start All";
+        PrimaryRunText.Text = anyRunning ? "Disconnect" : "Start All";
         PrimaryRunButton.Classes.Set("dock-primary", !anyRunning);
         PrimaryRunButton.Classes.Set("dock-danger", anyRunning);
 

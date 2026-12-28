@@ -3,12 +3,12 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.5.0
+  version: 2.5.1
   official_release_date: 2026-12-28
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
 
-# Bản quyền, Quyền sở hữu & Xác nhận phát hành: SKADI Assistant v2.5.0
+# Bản quyền, Quyền sở hữu & Xác nhận phát hành: SKADI Assistant v2.5.1
 
 > [Tiếng Việt](#tiếng-việt) | [English](#english)
 
@@ -18,7 +18,7 @@
 ## Tiếng Việt
 
 ### Thông báo quyền sở hữu
-- Sản phẩm: SKADI Assistant `v2.5.0` (repository mã nguồn độc lập)
+- Sản phẩm: SKADI Assistant `v2.5.1` (repository mã nguồn độc lập)
 - Chủ sở hữu quyền: Wstratos và Nguyễn Gia Bảo (`Bản quyền thuộc về Wstratos và Nguyễn Gia Bảo.`)
 - Ngày phát hành bản 2.5.0: `2026-12-28` (Tag `v2.5.0` tại `https://github.com/WStratos1101/SKADI`; bản `v2.4.0` ra mắt ngày `2026-12-27`)
 - Giấy phép: Độc quyền, Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI)). Không thuộc giấy phép MIT hay GPL-3.0.
@@ -50,7 +50,7 @@ SKADI Assistant là nhánh sản phẩm độc lập do Wstratos và Nguyễn Gi
 ## English
 
 ### Ownership Notice
-- Product: SKADI Assistant `v2.5.0` (Standalone Source Repository)
+- Product: SKADI Assistant `v2.5.1` (Standalone Source Repository)
 - Rights Holders: Wstratos & Nguyen Gia Bao (`© 2026 Wstratos & Nguyen Gia Bao. All rights reserved.`)
 - Release Date (`v2.5.0`): `2026-12-28` (Tag `v2.5.0` at `https://github.com/WStratos1101/SKADI`; prior `v2.4.0` tag dated `2026-12-27`)
 - License: Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI)). NOT licensed under MIT or GPL-3.0.
