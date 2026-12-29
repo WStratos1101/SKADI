@@ -74,6 +74,8 @@ public partial class RawTcpRunnerWindow : Window
     private readonly ObservableCollection<RawTcpSlotItem> _slots = new();
     private readonly object _logLock = new();
     private readonly StringBuilder _allLogBuffer = new();
+    private readonly object _telemetryLock = new();
+    private readonly Queue<Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent> _telemetryEvents = new(150);
     private readonly string _logDir;
     private readonly string _scriptsDir;
     private readonly string _sessionLogPath;
@@ -96,6 +98,66 @@ public partial class RawTcpRunnerWindow : Window
     private CancellationTokenSource? _startAllCts;
 
     public bool HasConfiguredSlots => _slots.Count > 0;
+
+    private void RecordSlotTelemetryEvent(string username, string category, string message)
+    {
+        lock (_telemetryLock)
+        {
+            if (_telemetryEvents.Count >= 150)
+                _telemetryEvents.Dequeue();
+            _telemetryEvents.Enqueue(new Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent(
+                DateTime.UtcNow,
+                string.IsNullOrWhiteSpace(username) ? "SKADI" : username,
+                category,
+                message));
+        }
+    }
+
+    public IReadOnlyList<Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent> DrainTelemetryEvents()
+    {
+        lock (_telemetryLock)
+        {
+            if (_telemetryEvents.Count == 0)
+                return Array.Empty<Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent>();
+            var list = _telemetryEvents.ToArray();
+            _telemetryEvents.Clear();
+            return list;
+        }
+    }
+
+    public IReadOnlyList<Skua.App.Avalonia.Bridges.Skadi.SkadiSlotTelemetry> GetSquadTelemetry()
+    {
+        var list = new List<Skua.App.Avalonia.Bridges.Skadi.SkadiSlotTelemetry>(_slots.Count);
+        foreach (RawTcpSlotItem slot in _slots)
+        {
+            string map = string.IsNullOrWhiteSpace(slot.MapText) || slot.MapText == "-" ? string.Empty : slot.MapText;
+            string cls = string.IsNullOrWhiteSpace(slot.ActiveClassName) ? slot.CustomClass : slot.ActiveClassName;
+            string role = _settings.Mode == SkadiMode.Assist && _settings.AssistPreset == SkadiAssistPreset.Ultra
+                ? (slot.EffectiveUltraRole != SkadiUltraRole.Auto ? slot.EffectiveUltraRole.ToString() : slot.UltraRole.ToString())
+                : slot.SlotRole.ToString();
+            string scriptName = !string.IsNullOrWhiteSpace(slot.ScriptName)
+                ? slot.ScriptName
+                : (slot.ScriptRunning && !string.IsNullOrWhiteSpace(_loadedBotPath) ? Path.GetFileName(_loadedBotPath) : string.Empty);
+
+            list.Add(new Skua.App.Avalonia.Bridges.Skadi.SkadiSlotTelemetry(
+                Username: slot.Username,
+                Online: slot.BackendConnected && slot.LastLoggedIn,
+                Map: map,
+                Cell: slot.Cell,
+                ClassName: cls ?? string.Empty,
+                Role: role,
+                Hp: slot.Hp,
+                MaxHp: slot.MaxHp,
+                ScriptName: scriptName,
+                ScriptRunning: slot.ScriptRunning,
+                AssistActive: slot.AssistActive,
+                AssistLabel: slot.AssistLabel,
+                DeathCount: slot.DeathCount,
+                DisconnectCount: slot.DisconnectCount,
+                ConnectedUtc: slot.ConnectedUtc));
+        }
+        return list;
+    }
 
     public string GetDiagnosticSummary()
     {
@@ -1685,10 +1747,15 @@ public partial class RawTcpRunnerWindow : Window
             }
 
             slot.BackendConnected = true;
+            slot.LastLoggedIn = true;
+            slot.ConnectedUtc = DateTime.UtcNow;
+            slot.DeathCount = 0;
+            slot.DisconnectCount = 0;
             if (!string.IsNullOrWhiteSpace(connClass))
                 slot.ActiveClassName = connClass;
             _lastForwardedLeaderMapKey = string.Empty;
             slot.SetState("online", "Online (RawTCP)");
+            RecordSlotTelemetryEvent(slot.Username, "Reconnect", $"Connected on {server} (Raw TCP)");
             LogForSlot(slot, $"Connected on {server} (full Skua.Core engine ready).");
 
             if (!string.IsNullOrWhiteSpace(classToEquip))
@@ -1812,21 +1879,71 @@ public partial class RawTcpRunnerWindow : Window
                 int hp = r.TryGetProperty("hp", out var h) ? h.GetInt32() : 0;
                 int maxHp = r.TryGetProperty("maxHp", out var mh) ? mh.GetInt32() : 0;
                 bool running = r.TryGetProperty("scriptRunning", out var sr) && sr.GetBoolean();
+                string scriptName = r.TryGetProperty("scriptName", out var sn) ? (sn.GetString() ?? "") : "";
                 bool assistRunning = r.TryGetProperty("assistRunning", out var ar) && ar.GetBoolean();
                 bool loggedIn = !r.TryGetProperty("loggedIn", out var li) || li.GetBoolean();
                 string cls = r.TryGetProperty("className", out var cl) ? (cl.GetString() ?? "") : "";
                 string ultraPhase = r.TryGetProperty("ultraPhase", out var up) ? (up.GetString() ?? "") : "";
                 double gcMb = r.TryGetProperty("gcMb", out var gc) ? gc.GetDouble() : 0;
 
+                if (r.TryGetProperty("questEvents", out var qeEl) && qeEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement qev in qeEl.EnumerateArray())
+                    {
+                        string qAct = qev.TryGetProperty("action", out var qa) ? (qa.GetString() ?? "") : "";
+                        int qId = qev.TryGetProperty("questId", out var qi) ? qi.GetInt32() : 0;
+                        if (!string.IsNullOrWhiteSpace(qAct) && qId > 0)
+                            RecordSlotTelemetryEvent(slot.Username, "Quest", $"{qAct} quest #{qId}");
+                    }
+                }
+
                 if (!string.IsNullOrWhiteSpace(fullMap))
                     ForwardLeaderMap(slot.Username, fullMap, cell, pad, cls);
 
                 Dispatcher.UIThread.Post(() =>
                 {
+                    int prevHp = slot.Hp;
+                    int prevMaxHp = slot.MaxHp;
+                    bool prevLoggedIn = slot.LastLoggedIn;
+                    bool prevScriptRunning = slot.ScriptRunning;
+
                     slot.MapText = !string.IsNullOrWhiteSpace(fullMap) ? fullMap : (!string.IsNullOrWhiteSpace(map) ? map : "-");
+                    slot.Cell = cell;
+                    slot.Hp = hp;
+                    slot.MaxHp = maxHp;
                     slot.HpText = maxHp > 0 ? $"{hp}/{maxHp}" : "-";
                     slot.ScriptRunning = running;
+                    if (!string.IsNullOrWhiteSpace(scriptName))
+                        slot.ScriptName = scriptName;
+                    else if (!running)
+                        slot.ScriptName = string.Empty;
                     slot.AssistActive = assistRunning;
+                    slot.LastLoggedIn = loggedIn;
+
+                    if (prevMaxHp > 0 && prevHp > 0 && maxHp > 0 && hp == 0)
+                    {
+                        slot.DeathCount++;
+                        RecordSlotTelemetryEvent(slot.Username, "Death", $"Died in {slot.MapText} ({cell})");
+                    }
+                    if (prevLoggedIn && !loggedIn)
+                    {
+                        slot.DisconnectCount++;
+                        RecordSlotTelemetryEvent(slot.Username, "Disconnect", "Connection lost (relogging)");
+                    }
+                    else if (!prevLoggedIn && loggedIn && slot.ConnectedUtc != DateTime.MinValue)
+                    {
+                        RecordSlotTelemetryEvent(slot.Username, "Reconnect", $"Reconnected in {slot.MapText}");
+                    }
+                    if (!prevScriptRunning && running)
+                    {
+                        string sLabel = string.IsNullOrWhiteSpace(slot.ScriptName) ? "script" : slot.ScriptName;
+                        RecordSlotTelemetryEvent(slot.Username, "Script", $"Started {sLabel}");
+                    }
+                    else if (prevScriptRunning && !running)
+                    {
+                        RecordSlotTelemetryEvent(slot.Username, "Script", "Script stopped");
+                    }
+
                     bool classChanged = !string.IsNullOrWhiteSpace(cls) &&
                         !string.Equals(slot.ActiveClassName, cls, StringComparison.OrdinalIgnoreCase);
                     if (!string.IsNullOrWhiteSpace(cls))
@@ -1835,20 +1952,30 @@ public partial class RawTcpRunnerWindow : Window
                         RefreshUltraRoleAssignments();
                     slot.GcMb = gcMb;
                     if (!loggedIn)
+                    {
+                        slot.AssistLabel = "Relogging";
                         slot.SetState("connecting", "Relogging");
+                    }
                     else if (running)
+                    {
+                        slot.AssistLabel = string.Empty;
                         slot.SetState("online", "Running Bot");
+                    }
                     else if (assistRunning)
                     {
                         string assistLabel = _settings.AssistPreset == SkadiAssistPreset.Ultra &&
                             !string.IsNullOrWhiteSpace(ultraPhase) &&
                             !ultraPhase.Equals("Idle", StringComparison.OrdinalIgnoreCase)
                             ? $"Ultra · {ultraPhase}"
-                            : "Assist";
+                            : $"Assist ({_settings.AssistPreset})";
+                        slot.AssistLabel = assistLabel;
                         slot.SetState("assist", assistLabel);
                     }
                     else
+                    {
+                        slot.AssistLabel = string.Empty;
                         slot.SetState("online", "Online (TCP)");
+                    }
 
                     double totalGc = _slots.Where(s => s.IsRunning).Sum(s => s.GcMb);
                     HostTelemetryText.Text = $"TCP · {totalGc:F0} MB";

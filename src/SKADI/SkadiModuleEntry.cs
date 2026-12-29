@@ -21,7 +21,7 @@ namespace MacSkua.Skadi;
 
 public sealed class SkadiModuleEntry : ISkadiModule
 {
-    public string ModuleVersion => "2.5.2";
+    public string ModuleVersion => "2.6.0";
     public string CopyrightNotice => "© 2026 Wstratos & Nguyen Gia Bao. All rights reserved. (LICENSE-SKADI)";
 
     public Bitmap? GetToolbarIcon()
@@ -161,6 +161,8 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public void ForwardLeaderMap(string leaderName, string fullMap, string cell = "", string pad = "", string leaderClass = "")
             => _window.ForwardLeaderMap(leaderName, fullMap, cell, pad, leaderClass);
         public string GetDiagnosticSummary() => _window.GetDiagnosticSummary();
+        public IReadOnlyList<SkadiSlotTelemetry> GetSquadTelemetry() => _window.GetSquadTelemetry();
+        public IReadOnlyList<SkadiTelemetryEvent> DrainTelemetryEvents() => _window.DrainTelemetryEvents();
         public Task StartAllFromHostAsync(bool calledFromLauncherHost = false)
             => _window.StartAllFromHostAsync(calledFromLauncherHost);
         public void StopAllFromHost() => _window.StopAllFromHost();

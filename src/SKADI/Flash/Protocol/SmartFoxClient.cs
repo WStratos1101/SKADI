@@ -31,6 +31,9 @@ public sealed class SmartFoxClient : IAsyncDisposable
     private CancellationTokenSource? _sessionCts;
     private Task? _readLoopTask;
     private Task? _keepAliveTask;
+    private long _lastNormalSendTickMs;
+
+    public int MinNormalSendIntervalMs { get; set; } = 65;
 
     private TaskCompletionSource<bool>? _apiOkTcs;
     private TaskCompletionSource<string>? _loginResponseTcs;
@@ -126,6 +129,17 @@ public sealed class SmartFoxClient : IAsyncDisposable
         _keepAliveTask = Task.Run(() => KeepAliveLoopAsync(_sessionCts.Token), CancellationToken.None);
     }
 
+    internal static bool IsPriorityPacket(string payload)
+    {
+        if (string.IsNullOrEmpty(payload))
+            return true;
+        return payload[0] == '<'
+            || payload.Contains("%gar%", StringComparison.Ordinal)
+            || payload.Contains("%moveToCell%", StringComparison.Ordinal)
+            || payload.Contains("%mv%", StringComparison.Ordinal)
+            || payload.Contains("%afk%", StringComparison.Ordinal);
+    }
+
     public async Task SendRawAsync(string payload, CancellationToken ct = default)
     {
         NetworkStream? stream = _stream;
@@ -133,11 +147,24 @@ public sealed class SmartFoxClient : IAsyncDisposable
             throw new InvalidOperationException("SmartFox TCP client is not connected.");
 
         byte[] frame = AqwPacketCodec.EncodeFrame(payload);
+        bool isPriority = IsPriorityPacket(payload);
         await _sendLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (!isPriority && MinNormalSendIntervalMs > 0)
+            {
+                long elapsed = Environment.TickCount64 - _lastNormalSendTickMs;
+                if (_lastNormalSendTickMs > 0 && elapsed < MinNormalSendIntervalMs)
+                {
+                    await Task.Delay((int)(MinNormalSendIntervalMs - elapsed), ct).ConfigureAwait(false);
+                }
+            }
+
             await stream.WriteAsync(frame, ct).ConfigureAwait(false);
             await stream.FlushAsync(ct).ConfigureAwait(false);
+
+            if (!isPriority)
+                _lastNormalSendTickMs = Environment.TickCount64;
         }
         finally
         {

@@ -3,16 +3,16 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.5.2
+  version: 2.6.0
   official_release_date: 2026-12-29
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
 
-# SKADI Assistant v2.5.2
+# SKADI Assistant v2.6.0
 
 > [Tiếng Việt](#tiếng-việt) | [English](#english)
 
-Repository mã nguồn chính thức và mốc ghi nhận phát hành của SKADI Assistant `v2.5.2` (2026-12-29).
+Repository mã nguồn chính thức và mốc ghi nhận phát hành của SKADI Assistant `v2.6.0` (2026-12-29).
 
 ---
 
@@ -62,6 +62,7 @@ Mốc thời gian được đối chiếu trực tiếp từ trang Releases củ
 | `v2.5.0` | `MacSkua v2.5.0` | `2026-12-28` | Tách thành module độc lập `MacSkua.Skadi.dll` (MacSkua x SKADI Assistant), hỗ trợ `.gbot` và `SkadiUltraAssist` |
 | `v2.5.1` | `MacSkua v2.5.0` | `2026-12-28` | Sửa kẹt pause khi `Start All` lại sau `Stop All`, đổi nút ngắt TCP thành `Disconnect`, đồng nhất tên Leader khi đồng bộ quest |
 | `v2.5.2` | `MacSkua v2.5.0` | `2026-12-29` | Tổng rà soát giao thức Raw TCP (`bankSwapInv`, `serverUseItem`, `FlashArray`, `maximumQuestTurnIns`, Member relogin), chuẩn hóa nạp DLL theo phiên bản mới nhất, lưu tự động danh sách squad và thêm bộ test hồi quy loopback |
+| `v2.6.0` | `MacSkua v2.6.0` | `2026-12-29` | Tách kiến trúc `RawTcpFlashUtil` thành 4 `partial class`, thêm bộ điều tiết nhịp gói ưu tiên combat/Ultra, xử lý `respawnMon`/`sar`/`sars`/`loadInventory`, hoàn thiện 10 nhóm cơ chế Quest (`strQuests`, `getCPByID`, `turnin: []`, `ccqr` rejection), giới hạn bộ nhớ dài hạn (đã mô phỏng 72 giờ cho 4 acc và 7 acc, 0 lỗi) và telemetry đầy đủ cho Squad Monitor |
 
 ### Bản quyền & Giấy phép
 - Giấy phép: Độc quyền, Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).
@@ -116,6 +117,7 @@ Timestamps are cross-referenced directly from [MacSkua Releases](https://github.
 | `v2.5.0` | `MacSkua v2.5.0` | `2026-12-28` | Separated standalone `MacSkua.Skadi.dll` module (MacSkua x SKADI Assistant), `.gbot` and `SkadiUltraAssist` support |
 | `v2.5.1` | `MacSkua v2.5.0` | `2026-12-28` | Fixed stuck Assist pause on `Start All` after `Stop All`, renamed TCP disconnect button to `Disconnect`, unified Leader lookup in quest sync |
 | `v2.5.2` | `MacSkua v2.5.0` | `2026-12-29` | Full Raw TCP protocol hardening (`bankSwapInv`, `serverUseItem`, `FlashArray`, `maximumQuestTurnIns`, Member relogin), version-aware module loading, persistent squad roster, and automated loopback regression tests |
+| `v2.6.0` | `MacSkua v2.6.0` | `2026-12-29` | Split `RawTcpFlashUtil` into 4 clean partial classes, priority-aware outbound packet pacing, added `respawnMon`/`sar`/`sars`/`loadInventory`, hardened all 10 Quest mechanics (`strQuests`, `getCPByID`, empty `turnin`, `ccqr` rejection), bounded long-run memory caches (verified in 72-hour 4-acc and 7-acc virtual runs with 0 errors), and full Squad Monitor telemetry |
 
 ### License & Ownership
 - License: Proprietary, All Rights Reserved ([LICENSE](LICENSE) / [LICENSE-SKADI](LICENSE-SKADI) / [COPYRIGHT.md](COPYRIGHT.md)).

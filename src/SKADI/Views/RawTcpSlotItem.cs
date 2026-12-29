@@ -53,6 +53,15 @@ public partial class RawTcpSlotItem : ObservableObject
     public bool BackendConnected { get; set; }
     public bool ScriptRunning { get; set; }
     public bool AssistActive { get; set; }
+    public string ScriptName { get; set; } = string.Empty;
+    public string Cell { get; set; } = string.Empty;
+    public string AssistLabel { get; set; } = string.Empty;
+    public int Hp { get; set; }
+    public int MaxHp { get; set; }
+    public bool LastLoggedIn { get; set; }
+    public int DeathCount { get; set; }
+    public int DisconnectCount { get; set; }
+    public DateTime ConnectedUtc { get; set; } = DateTime.MinValue;
     public double GcMb { get; set; }
 
     [ObservableProperty] private int _slotIndex = 1;
