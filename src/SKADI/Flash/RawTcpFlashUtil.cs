@@ -1,6 +1,7 @@
 // © 2026 Wstratos & Nguyen Gia Bao. All rights reserved.
 // SKADI Assistant — Proprietary (LICENSE-SKADI). Canonical repo: https://github.com/WStratos1101/SKADI
 
+using MacSkua.Skadi.Flash.Engine;
 using MacSkua.Skadi.Flash.Protocol;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -22,113 +23,18 @@ using System.Xml.Linq;
 
 namespace MacSkua.Skadi.Flash;
 
-public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
+public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
 {
-    private readonly object _stateLock = new();
+    private readonly AqwStateStore _state = new();
+    private readonly AqwPacketReducer _reducer;
+    private readonly AqwActionDispatcher _dispatcher;
     private readonly SemaphoreSlim _connectGate = new(1, 1);
-    private readonly Dictionary<string, object?> _litePrefs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, JObject> _questTree = new();
-    private readonly Dictionary<int, JObject> _monsters = new();
-    private readonly Dictionary<string, JObject> _uoTree = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, JObject> _inventory = new();
-    private readonly Dictionary<int, JObject> _houseItems = new();
-    private readonly Dictionary<int, JObject> _tempItems = new();
-    private readonly Dictionary<int, JObject> _bankItems = new();
-    private readonly Dictionary<int, JObject> _knownDropItems = new();
-    private readonly Dictionary<string, JObject> _selfAuras = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<int, Dictionary<string, JObject>> _otherPlayerAuras = new();
-    private readonly Dictionary<int, Dictionary<string, JObject>> _monAuras = new();
-    private readonly List<JObject> _factions = new();
-    private readonly List<JObject> _servers = new();
-    private readonly List<string> _mapCells = new() { "Enter", "Boss" };
     private readonly ConcurrentQueue<string> _recentLogs = new();
-    private readonly Dictionary<int, string> _lnkPaths = new();
 
     private SmartFoxClient? _sfs;
     private CancellationTokenSource? _sessionCts;
     private Task? _respawnWatchTask;
-    private int _actionCounter;
-    private int _lnkIdCounter;
-    private DateTimeOffset _lastGcdUtc = DateTimeOffset.MinValue;
-    private DateTimeOffset _deadSinceUtc = DateTimeOffset.MinValue;
-    private DateTimeOffset _lastRespawnSentUtc = DateTimeOffset.MinValue;
-    private DateTimeOffset _lastAlchStartUtc = DateTimeOffset.MinValue;
-    private DateTimeOffset _lastInventoryResyncUtc = DateTimeOffset.MinValue;
-    private DateTimeOffset _lastShopAutoFixUtc = DateTimeOffset.MinValue;
-    private DateTimeOffset _lastBankLoadUtc = DateTimeOffset.MinValue;
     private int _bankLoadInFlight;
-    private readonly List<(int ItemId, int Qty)> _pendingCraftInputs = new();
-    private readonly Dictionary<int, int> _pendingQuestTurnIns = new();
-    private readonly Dictionary<int, int> _questRejectCounts = new();
-    private readonly Dictionary<int, DateTimeOffset> _questDesyncCooldownUntil = new();
-
-    private volatile bool _isInitialized;
-    private volatile bool _isConnected;
-    private volatile bool _isLoggedIn;
-    private volatile bool _inventoryLoaded;
-    private volatile bool _mapLoadInProgress;
-    private volatile bool _isKicked;
-    private volatile int _targetMonMapId;
-    private volatile int _equippedConsumableItemId;
-    private volatile bool _autoAttackActive;
-
-    private int _uid;
-    private int _charId;
-    private string _sToken = string.Empty;
-    private string _username = string.Empty;
-    private string _password = string.Empty;
-    private string _serverIp = string.Empty;
-    private string _serverName = string.Empty;
-    private int _roomId = 1;
-    private string _mapName = string.Empty;
-    private string _areaName = string.Empty;
-    private string _mapFileName = string.Empty;
-    private string _cell = "Enter";
-    private string _pad = "Spawn";
-    private string _spawnCell = "Enter";
-    private string _spawnPad = "Spawn";
-    private volatile bool _pendingRespawnMove;
-    private int _posX = 500;
-    private int _posY = 380;
-    private int _walkSpeed = 8;
-    private int _hp = 1000;
-    private int _maxHp = 1000;
-    private int _mp = 100;
-    private int _maxMp = 100;
-    private int _level = 1;
-    private int _playerState = 1; // 0=dead, 1=idle, 2=combat
-    private bool _afk;
-    private double _haste;
-    private int _gold;
-    private int _coins;
-    private int _exp;
-    private int _expToLevel = 100;
-    private int _bagSlots = 50;
-    private int _bankSlots = 50;
-    private int _houseSlots = 20;
-    private int _upgDays = -1;
-    private int _accessLevel = 1;
-    private int _curCp;
-    private int _cpToRank = 100;
-    private int _classRank = 1;
-    private string _className = string.Empty;
-    private int _gunslingerBurstActive;
-    private volatile string? _forcedClassOverride;
-
-    public string? ForcedClassOverride
-    {
-        get => _forcedClassOverride;
-        set => _forcedClassOverride = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    }
-    private string _guildName = string.Empty;
-    private string _strQuests = string.Empty;
-    private long _ia0;
-    private long _ia1;
-    private long _id0;
-    private JObject _objData = new();
-    private JObject _sta = new() { ["$tha"] = 0.0 };
-    private JArray _activeSkills = CreateDefaultSkillsArray();
-    private JObject? _shopInfo;
 
     public event FlashCallHandler? FlashCall;
     public event Action<string>? LogEmitted;
@@ -136,16 +42,68 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
 
     public static Func<DateTimeOffset> UtcNowProvider { get; set; } = static () => DateTimeOffset.UtcNow;
 
-    public bool IsWorldLoaded => _isLoggedIn && _isConnected && _inventoryLoaded && !string.IsNullOrEmpty(_mapName) && !string.IsNullOrEmpty(_username);
-    public bool IsConnected => _isConnected && (_sfs?.IsConnected ?? false);
-    public string ActiveUsername => _username;
-    public string ActiveServerName => _serverName;
+    public bool IsWorldLoaded => _state.IsWorldLoaded;
+    public bool IsConnected => _state.IsConnected && (_sfs?.IsConnected ?? false);
+    public string ActiveUsername => _state.Username;
+    public string ActiveServerName => _state.ServerName;
+
+    public string? ForcedClassOverride
+    {
+        get => _state.ForcedClassOverride;
+        set => _state.ForcedClassOverride = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    public RawTcpFlashUtil()
+    {
+        _reducer = new AqwPacketReducer(_state, () => UtcNowProvider());
+        _dispatcher = new AqwActionDispatcher(
+            state: _state,
+            utcNow: () => UtcNowProvider(),
+            sendRaw: SendRawFireAndForget,
+            emitLog: EmitLog,
+            applyLocalPacket: ApplyLocalClientPacket,
+            triggerBankLoad: TriggerBankLoadFireAndForget,
+            disconnectAsync: () => _ = DisconnectInternalAsync(),
+            connectToServer: srv => _ = Task.Run(() => ConnectAsync(_state.Username, _state.Password, srv, ct: CancellationToken.None)));
+    }
 
     public void InitializeFlash()
     {
-        if (_isInitialized)
+        if (_state.IsInitialized)
             return;
-        _isInitialized = true;
+        _state.IsInitialized = true;
+    }
+
+    public string? Call(string function, params object[] args) => Call<string>(function, args);
+
+    public T? Call<T>(string function, params object[] args)
+    {
+        try
+        {
+            object? res = Call(function, typeof(T), args);
+            if (res is T typed) return typed;
+            if (res is null) return default;
+            if (typeof(T) == typeof(string)) return (T)(object)res.ToString()!;
+            return JsonConvert.DeserializeObject<T>(res.ToString()!);
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    public object? Call(string function, Type type, params object[] args)
+    {
+        object? result = _dispatcher.DispatchCall(function, args);
+        return ConvertResult(result, type);
+    }
+
+    public object FromFlashXml(XElement el) => el.Value;
+
+    public IFlashObject<T> CreateFlashObject<T>(string path)
+    {
+        int id = _dispatcher.AllocateLinkId(path);
+        return new FlashObject<T>(id, this);
     }
 
     public async Task<(bool Ok, string Message)> ConnectAsync(
@@ -160,9 +118,9 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         {
             await DisconnectInternalAsync().ConfigureAwait(false);
 
-            _username = username.Trim();
-            _password = password;
-            _serverName = string.IsNullOrWhiteSpace(serverName) ? "Twilly" : serverName.Trim();
+            _state.Username = username.Trim();
+            _state.Password = password;
+            _state.ServerName = string.IsNullOrWhiteSpace(serverName) ? "Twilly" : serverName.Trim();
 
             string resolvedLogDir = !string.IsNullOrWhiteSpace(logDir)
                 ? logDir
@@ -173,8 +131,8 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
             string versionCachePath = Path.Combine(resolvedLogDir, "client_version.cache");
 
             using AqwHttpClient http = new();
-            EmitLog($"[HTTP] Authenticating '{_username}'...");
-            AqwLoginResult login = await http.LoginAsync(_username, _password, ct).ConfigureAwait(false);
+            EmitLog($"[HTTP] Authenticating '{_state.Username}'...");
+            AqwLoginResult login = await http.LoginAsync(_state.Username, _state.Password, ct).ConfigureAwait(false);
             if (!login.Success)
             {
                 string err = $"HTTP login failed: {login.ErrorMessage}";
@@ -182,13 +140,13 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
                 return (false, err);
             }
 
-            lock (_stateLock)
+            lock (_state.SyncRoot)
             {
-                _servers.Clear();
+                _state.Servers.Clear();
                 foreach (AqwServerInfo s in login.Servers)
                 {
-                    Skua.Core.Utils.HostAllowlist.AllowHost(s.Ip);
-                    _servers.Add(new JObject
+                    HostAllowlist.AllowHost(s.Ip);
+                    _state.Servers.Add(new JObject
                     {
                         ["sName"] = s.Name,
                         ["sIP"] = s.Ip,
@@ -202,31 +160,31 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
                 }
             }
 
-            bool isMember = login.UpgradeDays >= 0 || _upgDays >= 0;
-            AqwServerInfo? server = AqwHttpClient.SelectServer(login.Servers, _serverName, isMember);
+            bool isMember = login.UpgradeDays >= 0 || _state.UpgDays >= 0;
+            AqwServerInfo? server = AqwHttpClient.SelectServer(login.Servers, _state.ServerName, isMember);
             if (server is null)
             {
-                string err = $"No online server matching '{_serverName}'.";
+                string err = $"No online server matching '{_state.ServerName}'.";
                 EmitLog($"[HTTP] {err}");
                 return (false, err);
             }
 
-            _username = login.Username;
-            _uid = login.UserId;
-            _charId = login.UserId;
-            _upgDays = login.UpgradeDays;
-            _sToken = login.Token;
-            _serverIp = server.Ip;
-            _serverName = server.Name;
+            _state.Username = login.Username;
+            _state.Uid = login.UserId;
+            _state.CharId = login.UserId;
+            _state.UpgDays = login.UpgradeDays;
+            _state.Token = login.Token;
+            _state.ServerIp = server.Ip;
+            _state.ServerName = server.Name;
 
             (string apiVer, string buildTag) = await http.GetGameVersionInfoAsync(ct).ConfigureAwait(false);
             string clientVer = LoadClientVersion(versionCachePath, apiVer);
-            EmitLog($"[HTTP] Authenticated {_username} (uid={_uid}, ver={clientVer}, build={buildTag}) -> {server.Name} ({server.Ip}:{server.Port})");
+            EmitLog($"[HTTP] Authenticated {_state.Username} (uid={_state.Uid}, ver={clientVer}, build={buildTag}) -> {server.Name} ({server.Ip}:{server.Port})");
 
             return await ConnectSfsInternalAsync(
                 server.Ip,
                 server.Port,
-                _username,
+                _state.Username,
                 login.Token,
                 clientVer,
                 versionCachePath,
@@ -254,10 +212,10 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         try
         {
             await DisconnectInternalAsync().ConfigureAwait(false);
-            _username = username.Trim();
-            _serverIp = host;
-            _serverName = "Loopback";
-            return await ConnectSfsInternalAsync(host, port, _username, token, "5.31", null, ct).ConfigureAwait(false);
+            _state.Username = username.Trim();
+            _state.ServerIp = host;
+            _state.ServerName = "Loopback";
+            return await ConnectSfsInternalAsync(host, port, _state.Username, token, "5.31", null, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -289,15 +247,15 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         {
             if (!ReferenceEquals(_sfs, sfs))
                 return;
-            _isConnected = false;
-            _isLoggedIn = false;
+            _state.IsConnected = false;
+            _state.IsLoggedIn = false;
             EmitLog($"[TCP] Disconnected: {reason}");
             RaiseFlashCall("connectionLost");
         };
 
         try
         {
-            Skua.Core.Utils.HostAllowlist.EnsureAllowedHost(host, "SKADI SmartFox TCP");
+            HostAllowlist.EnsureAllowedHost(host, "SKADI SmartFox TCP");
             await sfs.ConnectAndHandshakeAsync(host, port, username, token, clientVersion: clientVersion, onStepLog: EmitLog, ct: _sessionCts.Token).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(versionCachePath))
                 SaveClientVersion(versionCachePath, clientVersion);
@@ -311,59 +269,57 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
             await sfs.ConnectAndHandshakeAsync(host, port, username, token, clientVersion: reqVer, onStepLog: EmitLog, ct: _sessionCts.Token).ConfigureAwait(false);
         }
 
-        _isConnected = true;
-        _isLoggedIn = true;
+        _state.IsConnected = true;
+        _state.IsLoggedIn = true;
 
         DateTimeOffset mapDeadline1 = DateTimeOffset.UtcNow.AddSeconds(5);
-        while (!_sessionCts.IsCancellationRequested && string.IsNullOrEmpty(_mapName) && DateTimeOffset.UtcNow < mapDeadline1 && sfs.IsConnected)
+        while (!_sessionCts.IsCancellationRequested && string.IsNullOrEmpty(_state.MapName) && DateTimeOffset.UtcNow < mapDeadline1 && sfs.IsConnected)
             await Task.Delay(120, _sessionCts.Token).ConfigureAwait(false);
 
-        if (sfs.IsConnected && string.IsNullOrEmpty(_mapName))
+        if (sfs.IsConnected && string.IsNullOrEmpty(_state.MapName))
         {
             EmitLog("[Init] No moveToArea yet — resending firstJoin...");
             await SendRawSafeAsync("%xt%zm%firstJoin%1%", _sessionCts.Token).ConfigureAwait(false);
             DateTimeOffset mapDeadline2 = DateTimeOffset.UtcNow.AddSeconds(7);
-            while (!_sessionCts.IsCancellationRequested && string.IsNullOrEmpty(_mapName) && DateTimeOffset.UtcNow < mapDeadline2 && sfs.IsConnected)
+            while (!_sessionCts.IsCancellationRequested && string.IsNullOrEmpty(_state.MapName) && DateTimeOffset.UtcNow < mapDeadline2 && sfs.IsConnected)
                 await Task.Delay(120, _sessionCts.Token).ConfigureAwait(false);
         }
 
-        if (sfs.IsConnected && !_inventoryLoaded)
+        if (sfs.IsConnected && !_state.InventoryLoaded)
         {
-            int uid = _uid > 0 ? _uid : 1;
-            int rid = _roomId > 0 ? _roomId : 1;
+            int uid = _state.Uid > 0 ? _state.Uid : 1;
+            int rid = _state.RoomId > 0 ? _state.RoomId : 1;
             await SendRawSafeAsync($"%xt%zm%retrieveUserDatas%{rid}%{uid}%", _sessionCts.Token).ConfigureAwait(false);
             await SendRawSafeAsync($"%xt%zm%retrieveInventory%{rid}%{uid}%", _sessionCts.Token).ConfigureAwait(false);
             EmitLog($"[Init] Sent retrieveUserDatas + retrieveInventory (uid={uid})...");
 
             DateTimeOffset invDeadline = DateTimeOffset.UtcNow.AddSeconds(10);
-            while (!_sessionCts.IsCancellationRequested && !_inventoryLoaded && DateTimeOffset.UtcNow < invDeadline && sfs.IsConnected)
+            while (!_sessionCts.IsCancellationRequested && !_state.InventoryLoaded && DateTimeOffset.UtcNow < invDeadline && sfs.IsConnected)
                 await Task.Delay(150, _sessionCts.Token).ConfigureAwait(false);
 
-            if (sfs.IsConnected && !_inventoryLoaded)
+            if (sfs.IsConnected && !_state.InventoryLoaded)
             {
-                rid = _roomId > 0 ? _roomId : 1;
+                rid = _state.RoomId > 0 ? _state.RoomId : 1;
                 EmitLog($"[Init] Retrying retrieveUserDatas + retrieveInventory (uid={uid}, rid={rid})...");
                 await SendRawSafeAsync($"%xt%zm%retrieveUserDatas%{rid}%{uid}%", _sessionCts.Token).ConfigureAwait(false);
                 await SendRawSafeAsync($"%xt%zm%retrieveInventory%{rid}%{uid}%", _sessionCts.Token).ConfigureAwait(false);
                 DateTimeOffset invDeadline2 = DateTimeOffset.UtcNow.AddSeconds(8);
-                while (!_sessionCts.IsCancellationRequested && !_inventoryLoaded && DateTimeOffset.UtcNow < invDeadline2 && sfs.IsConnected)
+                while (!_sessionCts.IsCancellationRequested && !_state.InventoryLoaded && DateTimeOffset.UtcNow < invDeadline2 && sfs.IsConnected)
                     await Task.Delay(150, _sessionCts.Token).ConfigureAwait(false);
             }
 
             int invCount;
-            lock (_stateLock) { invCount = _inventory.Count; }
-            EmitLog(_inventoryLoaded
-                ? $"[Init] Ready ({invCount} inventory items, map={_areaName})."
+            lock (_state.SyncRoot) { invCount = _state.Inventory.Count; }
+            EmitLog(_state.InventoryLoaded
+                ? $"[Init] Ready ({invCount} inventory items, map={_state.AreaName})."
                 : "[Init] Inventory/map load timed out.");
-            if (_inventoryLoaded)
-            {
+            if (_state.InventoryLoaded)
                 await LoadBankViaHttpAsync(_sessionCts.Token).ConfigureAwait(false);
-            }
         }
 
-        if (!sfs.IsConnected || string.IsNullOrEmpty(_mapName) || !_inventoryLoaded)
+        if (!sfs.IsConnected || string.IsNullOrEmpty(_state.MapName) || !_state.InventoryLoaded)
         {
-            string reason = string.IsNullOrEmpty(_mapName)
+            string reason = string.IsNullOrEmpty(_state.MapName)
                 ? "Server did not send initial room (firstJoin throttled)"
                 : "Server did not finish loading inventory";
             EmitLog($"[Init] Aborting incomplete session: {reason}.");
@@ -372,9 +328,375 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         }
 
         _respawnWatchTask = Task.Run(() => RespawnWatchLoopAsync(_sessionCts.Token), CancellationToken.None);
-
         RaiseFlashCall("loaded");
         return (true, "Connected");
+    }
+
+    private void OnInboundPacket(DecodedPacket packet)
+    {
+        JObject? parsedJsonDataObj = null;
+        List<ReducerEffect>? effects = null;
+
+        try
+        {
+            if (packet.Kind == PacketKind.JsonExt)
+            {
+                (parsedJsonDataObj, effects) = _reducer.ApplyJsonPacket(packet.Content);
+            }
+            else if (packet.Kind == PacketKind.StringExt)
+            {
+                effects = _reducer.ApplyStringPacket(packet.Content);
+            }
+            else if (packet.Kind == PacketKind.Raw && packet.Content.Length > 0 && packet.Content[0] == 'Z')
+            {
+                EmitLog($"[Codec] Failed to unpack Z-packet (rawLen={packet.RawByteLength}, strLen={packet.Content.Length}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            EmitLog($"[PacketErr] {packet.Command}: {ex.GetType().Name}: {ex.Message}");
+        }
+
+        if (effects is { Count: > 0 })
+            ExecuteReducerEffects(effects);
+
+        if (!string.IsNullOrEmpty(packet.Content))
+        {
+            try { RawPacketReceived?.Invoke(packet.Content); } catch { }
+        }
+
+        RaiseFlashCall("packetFromServer", packet.Content);
+
+        if (packet.Kind == PacketKind.JsonExt)
+        {
+            try
+            {
+                JObject? dataObj = parsedJsonDataObj;
+                if (dataObj is null)
+                {
+                    JObject root = JObject.Parse(packet.Content);
+                    dataObj = root["b"]?["o"] as JObject;
+                }
+                if (dataObj is not null)
+                {
+                    JObject pextEnvelope = new()
+                    {
+                        ["params"] = new JObject
+                        {
+                            ["type"] = "json",
+                            ["dataObj"] = dataObj
+                        }
+                    };
+                    RaiseFlashCall("pext", pextEnvelope.ToString(Formatting.None));
+                }
+            }
+            catch { }
+        }
+        else if (packet.Kind == PacketKind.StringExt)
+        {
+            try
+            {
+                string[] parts = packet.Content.Split('%', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 3 && parts[0] == "xt")
+                {
+                    JArray dataArr = new() { parts[1] };
+                    for (int i = 3; i < parts.Length; i++)
+                        dataArr.Add(parts[i]);
+
+                    JObject pextEnvelope = new()
+                    {
+                        ["params"] = new JObject
+                        {
+                            ["type"] = "str",
+                            ["dataObj"] = dataArr
+                        }
+                    };
+                    RaiseFlashCall("pext", pextEnvelope.ToString(Formatting.None));
+                }
+            }
+            catch { }
+        }
+    }
+
+    private void ApplyLocalClientPacket(string pkt)
+    {
+        List<ReducerEffect> effects = pkt.TrimStart().StartsWith('{')
+            ? _reducer.ApplyJsonPacket(pkt).Effects
+            : _reducer.ApplyStringPacket(pkt);
+        if (effects.Count > 0)
+            ExecuteReducerEffects(effects);
+    }
+
+    private void ExecuteReducerEffects(List<ReducerEffect> effects)
+    {
+        foreach (ReducerEffect eff in effects)
+        {
+            switch (eff.Kind)
+            {
+                case ReducerEffectKind.SendPacket when !string.IsNullOrWhiteSpace(eff.Text):
+                    SendRawFireAndForget(eff.Text);
+                    break;
+
+                case ReducerEffectKind.EmitLog when !string.IsNullOrWhiteSpace(eff.Text):
+                    EmitLog(eff.Text);
+                    break;
+
+                case ReducerEffectKind.RequestInventoryResync:
+                    RequestInventoryResyncIfNeeded(eff.Text ?? "resync");
+                    break;
+
+                case ReducerEffectKind.TriggerBankLoad:
+                    TriggerBankLoadFireAndForget();
+                    break;
+
+                case ReducerEffectKind.BuyItemRejected:
+                    TryAutoRecoverBuyItemRejection(eff.IntArg, eff.Text ?? string.Empty);
+                    break;
+
+                case ReducerEffectKind.NotifyItemAddedToBank when eff.JsonPayload is not null:
+                    NotifyItemAddedToBank(eff.JsonPayload, eff.IntArg);
+                    break;
+
+                case ReducerEffectKind.EnrichMapCells when !string.IsNullOrWhiteSpace(eff.Text) && !string.IsNullOrWhiteSpace(eff.Text2):
+                    _ = EnrichMapCellsFromSwfAsync(eff.Text, eff.Text2);
+                    break;
+            }
+        }
+    }
+
+    private static void NotifyItemAddedToBank(JObject itemJson, int qty)
+    {
+        try
+        {
+            var bankItem = itemJson.ToObject<Skua.Core.Models.Items.ItemBase>();
+            if (bankItem is not null)
+            {
+                CommunityToolkit.Mvvm.Messaging.StrongReferenceMessenger.Default.Send<Skua.Core.Messaging.ItemAddedToBankMessage, int>(
+                    new(bankItem, qty),
+                    (int)Skua.Core.Messaging.MessageChannels.GameEvents);
+            }
+        }
+        catch { }
+    }
+
+    private void RequestInventoryResyncIfNeeded(string reason)
+    {
+        if (!_state.IsLoggedIn || _state.Uid <= 0)
+            return;
+
+        DateTimeOffset now = UtcNowProvider();
+        int rid, uid;
+        lock (_state.SyncRoot)
+        {
+            if ((now - _state.LastInventoryResyncUtc).TotalMilliseconds < 3000.0)
+                return;
+            _state.LastInventoryResyncUtc = now;
+            rid = _state.RoomId;
+            uid = _state.Uid;
+        }
+
+        EmitLog($"[InventorySync] Resyncing inventory from server ({reason})...");
+        SendRawFireAndForget($"%xt%zm%retrieveInventory%{rid}%{uid}%");
+    }
+
+    private void TryAutoRecoverBuyItemRejection(int rejItemId, string serverMsg)
+    {
+        if (!_state.IsLoggedIn || _state.Uid <= 0)
+            return;
+
+        DateTimeOffset now = UtcNowProvider();
+        int rid, uid;
+        lock (_state.SyncRoot)
+        {
+            if ((now - _state.LastShopAutoFixUtc).TotalMilliseconds < 3500.0)
+                return;
+            _state.LastShopAutoFixUtc = now;
+            rid = _state.RoomId;
+            uid = _state.Uid;
+        }
+
+        string lower = serverMsg.ToLowerInvariant();
+        if (lower.Contains("full") || lower.Contains("space") || lower.Contains("slot") || lower.Contains("room"))
+        {
+            bool isHouseFull = lower.Contains("house");
+            List<(int itemId, int charItemId, string name)> toBank = new();
+
+            lock (_state.SyncRoot)
+            {
+                HashSet<int> protectedIds = new();
+                if (rejItemId > 0) protectedIds.Add(rejItemId);
+                if (_state.ShopInfo?["items"] is JArray shopItems)
+                {
+                    foreach (JObject si in shopItems.OfType<JObject>())
+                    {
+                        JArray? turnIns = si["turnIn"] as JArray ?? si["turnin"] as JArray;
+                        if (turnIns is not null)
+                        {
+                            foreach (JObject mat in turnIns.OfType<JObject>())
+                            {
+                                int mid = mat["ItemID"]?.Value<int>() ?? 0;
+                                if (mid > 0) protectedIds.Add(mid);
+                            }
+                        }
+                        int tokId = si["TokID"]?.Value<int>() ?? 0;
+                        if (tokId > 0) protectedIds.Add(tokId);
+                    }
+                }
+
+                IEnumerable<JObject> source = isHouseFull ? _state.HouseItems.Values : _state.Inventory.Values;
+                foreach (JObject it in source)
+                {
+                    if (toBank.Count >= 2) break;
+                    int id = it["ItemID"]?.Value<int>() ?? 0;
+                    int charItemId = it["CharItemID"]?.Value<int>() ?? 0;
+                    if (id <= 0 || charItemId <= 0 || protectedIds.Contains(id)) continue;
+
+                    bool isAc = (it["bCoins"]?.Value<int>() ?? 0) == 1 || it["bCoins"]?.Value<bool>() == true;
+                    bool isEquipped = (it["bEquip"]?.Value<int>() ?? 0) == 1 || it["bEquip"]?.Value<bool>() == true;
+                    if (!isAc || isEquipped) continue;
+
+                    if (!isHouseFull && (AqwStateStore.IsClassItem(it) || AqwStateStore.IsHouseItem(it) || AqwStateStore.IsMiscItem(it)))
+                        continue;
+
+                    string name = it["sName"]?.Value<string>() ?? $"Item#{id}";
+                    toBank.Add((id, charItemId, name));
+                }
+            }
+
+            if (toBank.Count > 0)
+            {
+                foreach ((int id, int charItemId, string name) in toBank)
+                {
+                    EmitLog($"[ShopAutoFix] {(isHouseFull ? "House" : "Bag")} full -> auto-banking AC item '{name}' (free storage)...");
+                    SendRawFireAndForget($"%xt%zm%bankFromInv%{rid}%{id}%{charItemId}%");
+                }
+            }
+            else
+            {
+                EmitLog("[ShopAutoFix] Inventory full, but no unequipped free-storage AC items found to auto-bank.");
+            }
+            return;
+        }
+
+        if (lower.Contains("already") || lower.Contains("bank") || lower.Contains("cannot have more") || lower.Contains("max"))
+        {
+            EmitLog("[ShopAutoFix] Item already owned / in bank -> syncing Bank via HTTP API...");
+            TriggerBankLoadFireAndForget();
+            return;
+        }
+
+        if (lower.Contains("quest") || lower.Contains("complete") || lower.Contains("unlock") || lower.Contains("require"))
+        {
+            EmitLog("[ShopAutoFix] Quest/requirement mismatch -> resyncing user quest state (retrieveUserDatas)...");
+            SendRawFireAndForget($"%xt%zm%retrieveUserDatas%{rid}%{uid}%");
+            return;
+        }
+
+        int shopId;
+        lock (_state.SyncRoot)
+            shopId = _state.ShopInfo?["ShopID"]?.Value<int>() ?? 0;
+        if (shopId > 0)
+        {
+            EmitLog($"[ShopAutoFix] Reloading shop {shopId} after rejection...");
+            SendRawFireAndForget($"%xt%zm%loadShop%{rid}%{shopId}%");
+        }
+    }
+
+    private void TriggerBankLoadFireAndForget()
+    {
+        _ = Task.Run(() => LoadBankViaHttpAsync(_sessionCts?.Token ?? CancellationToken.None), CancellationToken.None);
+    }
+
+    private async Task LoadBankViaHttpAsync(CancellationToken ct)
+    {
+        if (_state.CharId <= 0 || string.IsNullOrWhiteSpace(_state.Token))
+            return;
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        lock (_state.SyncRoot)
+        {
+            if ((now - _state.LastBankLoadUtc).TotalMilliseconds < 2500.0)
+                return;
+            _state.LastBankLoadUtc = now;
+        }
+
+        if (Interlocked.CompareExchange(ref _bankLoadInFlight, 1, 0) != 0)
+            return;
+
+        try
+        {
+            using AqwHttpClient http = new();
+            (bool ok, string body, string? err) = await http.GetBankJsonAsync(_state.CharId, _state.Token, ct).ConfigureAwait(false);
+            if (!ok || string.IsNullOrWhiteSpace(body))
+            {
+                EmitLog($"[BankSync] HTTP bank load failed: {err ?? "empty response"}");
+                return;
+            }
+
+            JToken parsed = JToken.Parse(body);
+            IEnumerable<JObject>? items = parsed switch
+            {
+                JArray arr => arr.OfType<JObject>(),
+                JObject obj when obj["bank"] is JArray bArr => bArr.OfType<JObject>(),
+                JObject obj when obj["items"] is JArray iArr => iArr.OfType<JObject>(),
+                JObject obj => obj.Properties().Select(p => p.Value).OfType<JObject>(),
+                _ => null
+            };
+
+            if (items is null)
+            {
+                EmitLog($"[BankSync] Unexpected HTTP bank payload type: {parsed.Type}");
+                return;
+            }
+
+            int loadedCount;
+            lock (_state.SyncRoot)
+            {
+                _state.BankItems.Clear();
+                foreach (JObject item in items)
+                {
+                    int id = item["ItemID"]?.Value<int>() ?? 0;
+                    if (id > 0) _state.BankItems[id] = (JObject)item.DeepClone();
+                }
+                loadedCount = _state.BankItems.Count;
+            }
+
+            EmitLog($"[BankSync] Loaded {loadedCount} bank items via HTTP API.");
+            RaiseFlashCall("pext", "{\"params\":{\"type\":\"json\",\"dataObj\":{\"cmd\":\"loadBank\"}}}");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            EmitLog($"[BankSync] HTTP bank load error: {ex.Message}");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _bankLoadInFlight, 0);
+        }
+    }
+
+    private async Task EnrichMapCellsFromSwfAsync(string mapFile, string expectedMapName)
+    {
+        try
+        {
+            CancellationToken ct = _sessionCts?.Token ?? CancellationToken.None;
+            string[] labels = await SwfMapCellsProvider.GetLabelsAsync(mapFile, ct).ConfigureAwait(false);
+            if (labels.Length == 0)
+                return;
+
+            lock (_state.SyncRoot)
+            {
+                if (!string.Equals(_state.MapName, expectedMapName, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                foreach (string label in labels)
+                {
+                    if (!string.IsNullOrWhiteSpace(label) && !_state.MapCells.Contains(label, StringComparer.OrdinalIgnoreCase))
+                        _state.MapCells.Add(label);
+                }
+            }
+        }
+        catch { }
     }
 
     private async Task RespawnWatchLoopAsync(CancellationToken ct)
@@ -393,25 +715,25 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
                 string respawnCell = "Enter";
                 string respawnPad = "Spawn";
                 int rid, uid;
-                lock (_stateLock)
+                lock (_state.SyncRoot)
                 {
-                    dead = _playerState == 0 || (_maxHp > 0 && _hp <= 0);
-                    rid = _roomId > 0 ? _roomId : 1;
-                    uid = _uid;
+                    dead = _state.PlayerState == 0 || (_state.MaxHp > 0 && _state.Hp <= 0);
+                    rid = _state.RoomId > 0 ? _state.RoomId : 1;
+                    uid = _state.Uid;
 
-                    if (!dead && (_pendingRespawnMove || _deadSinceUtc != DateTimeOffset.MinValue))
+                    if (!dead && (_state.PendingRespawnMove || _state.DeadSinceUtc != DateTimeOffset.MinValue))
                     {
-                        _pendingRespawnMove = false;
+                        _state.PendingRespawnMove = false;
                         shouldRespawnMove = true;
-                        respawnCell = string.IsNullOrWhiteSpace(_spawnCell) ? "Enter" : _spawnCell;
-                        respawnPad = string.IsNullOrWhiteSpace(_spawnPad) ? "Spawn" : _spawnPad;
-                        _cell = respawnCell;
-                        _pad = respawnPad;
+                        respawnCell = string.IsNullOrWhiteSpace(_state.SpawnCell) ? "Enter" : _state.SpawnCell;
+                        respawnPad = string.IsNullOrWhiteSpace(_state.SpawnPad) ? "Spawn" : _state.SpawnPad;
+                        _state.Cell = respawnCell;
+                        _state.Pad = respawnPad;
                     }
 
-                    if (!dead && _autoAttackActive && _targetMonMapId > 0 &&
-                        _monsters.TryGetValue(_targetMonMapId, out JObject? mon) &&
-                        string.Equals(mon["strFrame"]?.Value<string>(), _cell, StringComparison.OrdinalIgnoreCase) &&
+                    if (!dead && _state.AutoAttackActive && _state.TargetMonMapId > 0 &&
+                        _state.Monsters.TryGetValue(_state.TargetMonMapId, out JObject? mon) &&
+                        string.Equals(mon["strFrame"]?.Value<string>(), _state.Cell, StringComparison.OrdinalIgnoreCase) &&
                         (mon["intHP"]?.Value<int>() ?? 0) > 0 &&
                         (mon["intState"]?.Value<int>() ?? 1) != 0)
                     {
@@ -419,33 +741,31 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
                     }
                     else if (dead)
                     {
-                        _autoAttackActive = false;
+                        _state.AutoAttackActive = false;
                     }
                 }
 
                 DateTimeOffset now = DateTimeOffset.UtcNow;
                 if (dead)
                 {
-                    if (_deadSinceUtc == DateTimeOffset.MinValue)
-                        _deadSinceUtc = now;
-                    else if ((now - _deadSinceUtc).TotalSeconds >= 10.2 &&
-                             (now - _lastRespawnSentUtc).TotalSeconds >= 3.0 &&
+                    if (_state.DeadSinceUtc == DateTimeOffset.MinValue)
+                        _state.DeadSinceUtc = now;
+                    else if ((now - _state.DeadSinceUtc).TotalSeconds >= 10.2 &&
+                             (now - _state.LastRespawnSentUtc).TotalSeconds >= 3.0 &&
                              uid > 0)
                     {
-                        _lastRespawnSentUtc = now;
+                        _state.LastRespawnSentUtc = now;
                         await SendRawSafeAsync($"%xt%zm%resPlayerTimed%{rid}%{uid}%", ct).ConfigureAwait(false);
                     }
                 }
                 else
                 {
-                    _deadSinceUtc = DateTimeOffset.MinValue;
-                    if (shouldRespawnMove)
-                    {
-                        if (!respawnCell.Equals("Enter", StringComparison.OrdinalIgnoreCase))
-                            await SendRawSafeAsync($"%xt%zm%moveToCell%{rid}%{respawnCell}%{respawnPad}%", ct).ConfigureAwait(false);
-                    }
+                    _state.DeadSinceUtc = DateTimeOffset.MinValue;
+                    if (shouldRespawnMove && !respawnCell.Equals("Enter", StringComparison.OrdinalIgnoreCase))
+                        await SendRawSafeAsync($"%xt%zm%moveToCell%{rid}%{respawnCell}%{respawnPad}%", ct).ConfigureAwait(false);
+
                     if (shouldAutoAttack)
-                        UseSkill(0);
+                        _dispatcher.UseSkill(0);
                 }
             }
         }
@@ -473,10 +793,7 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
 
     private void RaiseFlashCall(string function, params object[] args)
     {
-        try
-        {
-            FlashCall?.Invoke(function, args);
-        }
+        try { FlashCall?.Invoke(function, args); }
         catch { }
     }
 
@@ -496,51 +813,6 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         return result;
     }
 
-    private static int ExtractItemIdFromArg(object? arg)
-    {
-        if (arg is null) return 0;
-        if (arg is int i) return i;
-        int propId = ExtractIntPropFromArg(arg, "ItemID", 0);
-        if (propId > 0) return propId;
-        string s = arg.ToString() ?? string.Empty;
-        return int.TryParse(s, out int parsed) ? parsed : 0;
-    }
-
-    private static int ExtractIntPropFromArg(object? arg, string propName, int fallback)
-    {
-        if (arg is null) return fallback;
-        if (arg is IDictionary<string, object> expando && expando.TryGetValue(propName, out object? v) && v is not null)
-        {
-            if (int.TryParse(v.ToString(), out int ev))
-                return ev;
-        }
-        if (arg is JObject jo && jo[propName] is not null)
-        {
-            try { return jo[propName]!.Value<int>(); } catch { }
-        }
-        string s = arg.ToString() ?? string.Empty;
-        Match m = Regex.Match(s, $@"""{Regex.Escape(propName)}""\s*:\s*(-?\d+)");
-        return m.Success && int.TryParse(m.Groups[1].Value, out int jid) ? jid : fallback;
-    }
-
-    private static string? ExtractStrPropFromArg(object? arg, string propName)
-    {
-        if (arg is null) return null;
-        if (arg is IDictionary<string, object> expando && expando.TryGetValue(propName, out object? v) && v is not null)
-            return v.ToString();
-        if (arg is JObject jo && jo[propName] is not null)
-            return jo[propName]!.Value<string>();
-        string s = arg.ToString() ?? string.Empty;
-        Match m = Regex.Match(s, $@"""{Regex.Escape(propName)}""\s*:\s*""([^""]*)""");
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    private static string ArgStr(object[] args, int idx, string def = "") =>
-        idx >= 0 && idx < args.Length && args[idx] is not null ? args[idx].ToString() ?? def : def;
-
-    private static int ArgInt(object[] args, int idx, int def = 0) =>
-        idx >= 0 && idx < args.Length && args[idx] is not null && int.TryParse(args[idx].ToString(), out int v) ? v : def;
-
     private static object? ConvertResult(object? val, Type targetType)
     {
         if (val is null) return DefaultProvider.GetDefault(targetType);
@@ -553,32 +825,12 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
             return s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1";
         }
         if (targetType == typeof(int) && int.TryParse(val.ToString(), out int iv)) return iv;
+        if (targetType == typeof(long) && long.TryParse(val.ToString(), out long lv)) return lv;
         if (targetType == typeof(float) && float.TryParse(val.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out float fv)) return fv;
         if (targetType == typeof(double) && double.TryParse(val.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out double dv)) return dv;
         try { return JsonConvert.DeserializeObject(val.ToString()!, targetType); }
         catch { return DefaultProvider.GetDefault(targetType); }
     }
-
-    private static int FromBase36Char(char c) =>
-        c is >= '0' and <= '9' ? c - '0'
-        : c is >= 'a' and <= 'z' ? c - 'a' + 10
-        : c is >= 'A' and <= 'Z' ? c - 'A' + 10
-        : 0;
-
-    private static char ToBase36Char(int val) =>
-        val is >= 0 and <= 9 ? (char)('0' + val)
-        : val is >= 10 and <= 35 ? (char)('a' + (val - 10))
-        : '0';
-
-    private static JArray CreateDefaultSkillsArray() => new()
-    {
-        new JObject { ["ref"] = "aa", ["nam"] = "Auto Attack", ["cd"] = 2000, ["mp"] = 0, ["tgt"] = "h", ["isOK"] = true, ["ts"] = 0 },
-        new JObject { ["ref"] = "a1", ["nam"] = "Skill 1", ["cd"] = 3000, ["mp"] = 10, ["tgt"] = "h", ["isOK"] = true, ["ts"] = 0 },
-        new JObject { ["ref"] = "a2", ["nam"] = "Skill 2", ["cd"] = 6000, ["mp"] = 15, ["tgt"] = "h", ["isOK"] = true, ["ts"] = 0 },
-        new JObject { ["ref"] = "a3", ["nam"] = "Skill 3", ["cd"] = 8000, ["mp"] = 20, ["tgt"] = "h", ["isOK"] = true, ["ts"] = 0 },
-        new JObject { ["ref"] = "a4", ["nam"] = "Skill 4", ["cd"] = 12000, ["mp"] = 25, ["tgt"] = "h", ["isOK"] = true, ["ts"] = 0 },
-        new JObject { ["ref"] = "i1", ["nam"] = "Potions", ["cd"] = 10000, ["mp"] = 0, ["tgt"] = "f", ["isOK"] = true, ["ts"] = 0 }
-    };
 
     private static string LoadClientVersion(string cachePath, string apiNumericVer)
     {
@@ -600,62 +852,10 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         try { File.WriteAllText(cachePath, version.Trim()); } catch { }
     }
 
-    private void ResetSessionStateLocked()
-    {
-        _questTree.Clear();
-        _monsters.Clear();
-        _uoTree.Clear();
-        _inventory.Clear();
-        _houseItems.Clear();
-        _tempItems.Clear();
-        _bankItems.Clear();
-        _knownDropItems.Clear();
-        _selfAuras.Clear();
-        _otherPlayerAuras.Clear();
-        _monAuras.Clear();
-        _factions.Clear();
-        _lnkPaths.Clear();
-        _pendingCraftInputs.Clear();
-        _pendingQuestTurnIns.Clear();
-        _questRejectCounts.Clear();
-        _questDesyncCooldownUntil.Clear();
-        _mapCells.Clear();
-        _mapCells.Add("Enter");
-        _shopInfo = null;
-        _objData = new JObject();
-        _sta = new JObject { ["$tha"] = 0.0 };
-        _activeSkills = CreateDefaultSkillsArray();
-        _roomId = 1;
-        _mapName = string.Empty;
-        _areaName = string.Empty;
-        _cell = "Enter";
-        _pad = "Spawn";
-        _spawnCell = "Enter";
-        _spawnPad = "Spawn";
-        _pendingRespawnMove = false;
-        _hp = 1000;
-        _maxHp = 1000;
-        _mp = 100;
-        _maxMp = 100;
-        _playerState = 1;
-        _afk = false;
-        _haste = 0.0;
-        _targetMonMapId = 0;
-        _equippedConsumableItemId = 0;
-        _autoAttackActive = false;
-        _mapLoadInProgress = false;
-        _inventoryLoaded = false;
-        _isKicked = false;
-        _lastGcdUtc = DateTimeOffset.MinValue;
-        _deadSinceUtc = DateTimeOffset.MinValue;
-        _lastRespawnSentUtc = DateTimeOffset.MinValue;
-        _lastAlchStartUtc = DateTimeOffset.MinValue;
-    }
-
     private async Task DisconnectInternalAsync()
     {
-        _isConnected = false;
-        _isLoggedIn = false;
+        _state.IsConnected = false;
+        _state.IsLoggedIn = false;
 
         CancellationTokenSource? cts = _sessionCts;
         _sessionCts = null;
@@ -678,14 +878,13 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         }
         cts?.Dispose();
 
-        lock (_stateLock)
-        {
-            ResetSessionStateLocked();
-        }
+        lock (_state.SyncRoot)
+            _state.ResetSessionStateLocked();
     }
 
     public void Dispose()
     {
         try { DisconnectInternalAsync().GetAwaiter().GetResult(); } catch { }
+        try { _connectGate.Dispose(); } catch { }
     }
 }

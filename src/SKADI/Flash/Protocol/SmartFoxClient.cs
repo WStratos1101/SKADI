@@ -25,6 +25,7 @@ public sealed class SmartFoxLoginRejectedException : InvalidOperationException
 public sealed class SmartFoxClient : IAsyncDisposable
 {
     private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private volatile bool _disposed;
 
     private TcpClient? _tcp;
     private NetworkStream? _stream;
@@ -142,15 +143,24 @@ public sealed class SmartFoxClient : IAsyncDisposable
 
     public async Task SendRawAsync(string payload, CancellationToken ct = default)
     {
+        if (_disposed)
+            return;
+
         NetworkStream? stream = _stream;
         if (stream is null || !IsConnected)
             throw new InvalidOperationException("SmartFox TCP client is not connected.");
 
         byte[] frame = AqwPacketCodec.EncodeFrame(payload);
         bool isPriority = IsPriorityPacket(payload);
-        await _sendLock.WaitAsync(ct).ConfigureAwait(false);
+        bool lockAcquired = false;
         try
         {
+            await _sendLock.WaitAsync(ct).ConfigureAwait(false);
+            lockAcquired = true;
+
+            if (_disposed || !IsConnected || _stream is null)
+                return;
+
             if (!isPriority && MinNormalSendIntervalMs > 0)
             {
                 long elapsed = Environment.TickCount64 - _lastNormalSendTickMs;
@@ -160,15 +170,24 @@ public sealed class SmartFoxClient : IAsyncDisposable
                 }
             }
 
-            await stream.WriteAsync(frame, ct).ConfigureAwait(false);
-            await stream.FlushAsync(ct).ConfigureAwait(false);
+            if (_disposed || _stream is null)
+                return;
+
+            await _stream.WriteAsync(frame, ct).ConfigureAwait(false);
+            await _stream.FlushAsync(ct).ConfigureAwait(false);
 
             if (!isPriority)
                 _lastNormalSendTickMs = Environment.TickCount64;
         }
+        catch (ObjectDisposedException)
+        {
+        }
         finally
         {
-            _sendLock.Release();
+            if (lockAcquired)
+            {
+                try { _sendLock.Release(); } catch (ObjectDisposedException) { }
+            }
         }
     }
 
@@ -327,7 +346,8 @@ public sealed class SmartFoxClient : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         await DisconnectAsync().ConfigureAwait(false);
-        _sendLock.Dispose();
+        try { _sendLock.Dispose(); } catch { }
     }
 }

@@ -77,7 +77,7 @@ public static class UltraBossStrategyFactory
                 mapName: "ultranulgath",
                 enterCell: "Enter",
                 bossCell: "Boss",
-                bossPad: "Left",
+                bossPad: "Right",
                 bossName: "Nulgath the Archfiend",
                 questId: 8692,
                 enrageRoles: new[] { SkadiUltraRole.LR, SkadiUltraRole.AP },
@@ -89,7 +89,7 @@ public static class UltraBossStrategyFactory
                 mapName: "ultradage",
                 enterCell: "Enter",
                 bossCell: "Boss",
-                bossPad: "Left",
+                bossPad: "Right",
                 bossName: "Dage the Dark Lord",
                 questId: 8547,
                 enrageRoles: Array.Empty<SkadiUltraRole>(),
@@ -101,18 +101,20 @@ public static class UltraBossStrategyFactory
                 boss: SkadiUltraBoss.UltraDarkon,
                 mapName: "ultradarkon",
                 enterCell: "Enter",
-                bossCell: "Boss",
+                bossCell: "r2",
                 bossPad: "Left",
                 bossName: "Darkon the Conductor",
                 questId: 8746,
                 enrageRoles: new[] { SkadiUltraRole.LR, SkadiUltraRole.AP },
                 timedTauntRoles: new[] { SkadiUltraRole.LR, SkadiUltraRole.AP },
-                tauntIntervalSeconds: 10),
+                tauntIntervalSeconds: 10,
+                healHoldRole: SkadiUltraRole.LOO,
+                healHoldBossHpRange: (4_500_000, 10_000_000)),
             SkadiUltraBoss.ChampionDrakath => new ConfigurableUltraStrategy(
                 boss: SkadiUltraBoss.ChampionDrakath,
                 mapName: "championdrakath",
                 enterCell: "Enter",
-                bossCell: "Boss",
+                bossCell: "r2",
                 bossPad: "Left",
                 bossName: "Champion Drakath",
                 questId: 8300,
@@ -123,10 +125,10 @@ public static class UltraBossStrategyFactory
                 boss: SkadiUltraBoss.UltraGramiel,
                 mapName: "ultragramiel",
                 enterCell: "Enter",
-                bossCell: "Boss",
-                bossPad: "Left",
+                bossCell: "r2",
+                bossPad: "Down",
                 bossName: "Gramiel the Graceful",
-                questId: 10052,
+                questId: 10301,
                 enrageRoles: new[] { SkadiUltraRole.LR, SkadiUltraRole.AP, SkadiUltraRole.LOO, SkadiUltraRole.DPS },
                 priorityTargetNames: new[] { "Grace Crystal" },
                 timedTauntRoles: new[] { SkadiUltraRole.LR, SkadiUltraRole.AP, SkadiUltraRole.LOO, SkadiUltraRole.DPS },
@@ -147,6 +149,8 @@ public sealed class ConfigurableUltraStrategy : IUltraBossStrategy
     private readonly SkadiUltraRole[] _hpThresholdTauntOrder;
     private readonly HashSet<SkadiUltraRole> _priorityTargetsForRoles;
     private readonly bool _zoneWalkEnabled;
+    private readonly SkadiUltraRole _healHoldRole;
+    private readonly (int MinHp, int MaxHp)? _healHoldBossHpRange;
 
     private int _counter;
     private int _tauntTurn;
@@ -190,7 +194,9 @@ public sealed class ConfigurableUltraStrategy : IUltraBossStrategy
         IEnumerable<SkadiUltraRole>? hpThresholdTauntRoles = null,
         (int X, int Y)? inPos = null,
         (int X, int Y)? outPos = null,
-        bool zoneWalkEnabled = false)
+        bool zoneWalkEnabled = false,
+        SkadiUltraRole healHoldRole = SkadiUltraRole.Auto,
+        (int MinHp, int MaxHp)? healHoldBossHpRange = null)
     {
         Boss = boss;
         MapName = mapName;
@@ -214,6 +220,15 @@ public sealed class ConfigurableUltraStrategy : IUltraBossStrategy
         InPosition = inPos ?? (250, 380);
         OutPosition = outPos ?? (120, 420);
         _zoneWalkEnabled = zoneWalkEnabled;
+        _healHoldRole = healHoldRole;
+        _healHoldBossHpRange = healHoldBossHpRange;
+    }
+
+    public bool ShouldHoldNonEmergencyHeal(SkadiUltraRole role, int bossHp, int bossMaxHp)
+    {
+        if (_healHoldBossHpRange is null || _healHoldRole == SkadiUltraRole.Auto || role != _healHoldRole)
+            return false;
+        return bossHp >= _healHoldBossHpRange.Value.MinHp && bossHp <= _healHoldBossHpRange.Value.MaxHp;
     }
 
     public bool ShouldPrioritizeAdds(SkadiUltraRole role)
@@ -270,6 +285,32 @@ public sealed class ConfigurableUltraStrategy : IUltraBossStrategy
                 {
                     lock (_lock) _counter++;
                     return new UltraActionDecision(0, 0, UltraMoveTarget.None, CurrentCounter, "COUNTER_PREPARE");
+                }
+            }
+        }
+
+        if (ctObj["anims"] is JArray phaseAnims)
+        {
+            foreach (JObject a in phaseAnims.OfType<JObject>())
+            {
+                string msg = a["msg"]?.Value<string>() ?? string.Empty;
+                string animStr = a["strFrame"]?.Value<string>() ?? a["animStr"]?.Value<string>() ?? string.Empty;
+
+                if (Boss == SkadiUltraBoss.UltraDarkon &&
+                    (animStr.Equals("Attack2", StringComparison.OrdinalIgnoreCase) ||
+                     animStr.Equals("Attack3", StringComparison.OrdinalIgnoreCase) ||
+                     msg.Contains("elegy", StringComparison.OrdinalIgnoreCase)))
+                {
+                    lock (_lock) _counter++;
+                    return new UltraActionDecision(0, 0, UltraMoveTarget.None, CurrentCounter, "PHASE_NUKE");
+                }
+
+                if (Boss == SkadiUltraBoss.UltraGramiel &&
+                    (msg.Contains("charge", StringComparison.OrdinalIgnoreCase) ||
+                     msg.Contains("crystal", StringComparison.OrdinalIgnoreCase)))
+                {
+                    lock (_lock) _counter++;
+                    return new UltraActionDecision(0, 0, UltraMoveTarget.None, CurrentCounter, "CRYSTAL_CHARGE");
                 }
             }
         }

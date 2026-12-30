@@ -83,12 +83,12 @@ public sealed class SkadiUltraAssist : IDisposable
 
     public void OnActivated(SkadiAssistConfigPayload cfg)
     {
-        EnsureStrategyForBoss(cfg.Ultra?.Boss ?? SkadiUltraBoss.UltraSpeaker);
+        bool bossChanged = EnsureStrategyForBoss(cfg.Ultra?.Boss ?? SkadiUltraBoss.UltraSpeaker);
         SkadiUltraRole resolved = ResolveEffectiveRole(cfg, cfg.LeaderClass);
         bool roleChanged = resolved != _activeRole;
 
         _activeRole = resolved;
-        if (_phase == UltraPhase.Idle || roleChanged)
+        if (_phase == UltraPhase.Idle || roleChanged || bossChanged)
         {
             _phase = UltraPhase.PrepHouse;
             _housePrepared = false;
@@ -97,6 +97,9 @@ public sealed class SkadiUltraAssist : IDisposable
             _questPrepared = false;
             _bossEngaged = false;
             _initialBuffCast = false;
+            _ultraCounterActive = false;
+            _ultraCounterUntilUtc = DateTimeOffset.MinValue;
+            try { _bot.Combat.StopAttacking = false; } catch { }
             _pendingForceSkill = 0;
             _pendingForceWaitMs = 0;
             _lastMoveTarget = UltraMoveTarget.None;
@@ -106,7 +109,7 @@ public sealed class SkadiUltraAssist : IDisposable
             string flowName = string.IsNullOrWhiteSpace(cfg.Leader)
                 ? $"SKADI-only (room {cfg.Ultra?.RoomNumber ?? 9999})"
                 : $"Launcher+SKADI (Leader='{cfg.Leader}', LeaderClass='{cfg.LeaderClass}')";
-            _log($"[SKADI:Ultra] Active — Boss={_strategy.Boss}, Role={_activeRole}, Flow={flowName}. CopyWalk/AlwaysGoto/PassiveAttack/AntiCounter locked OFF.");
+            _log($"[SKADI:Ultra] Active - Boss={_strategy.Boss}, Role={_activeRole}, Flow={flowName}. CopyWalk/AlwaysGoto/PassiveAttack/AntiCounter locked OFF.");
             LogReadinessPreCheck(cfg);
         }
     }
@@ -319,7 +322,9 @@ public sealed class SkadiUltraAssist : IDisposable
             });
         }
 
-        if (string.Equals(decision.EventLabel, "ZONE_A", StringComparison.OrdinalIgnoreCase) &&
+        if (_strategy.Boss == SkadiUltraBoss.UltraSpeaker &&
+            string.IsNullOrWhiteSpace(_strategy.SuppressHealOnAura) &&
+            string.Equals(decision.EventLabel, "ZONE_A", StringComparison.OrdinalIgnoreCase) &&
             role is SkadiUltraRole.AP or SkadiUltraRole.LOO)
         {
             int healIdx = _strategy.GetSmartHealSkillIndex(role);
@@ -362,7 +367,12 @@ public sealed class SkadiUltraAssist : IDisposable
         string leaderClass,
         CancellationToken ct)
     {
-        EnsureStrategyForBoss(cfg.Ultra?.Boss ?? SkadiUltraBoss.UltraSpeaker);
+        bool bossChanged = EnsureStrategyForBoss(cfg.Ultra?.Boss ?? SkadiUltraBoss.UltraSpeaker);
+        if (bossChanged)
+        {
+            OnActivated(cfg);
+            return;
+        }
         string effectiveLeaderClass = !string.IsNullOrWhiteSpace(leaderClass) ? leaderClass : cfg.LeaderClass;
         SkadiUltraRole role = ResolveEffectiveRole(cfg, effectiveLeaderClass);
         if (role != _activeRole && _phase != UltraPhase.FightingBoss)
@@ -969,7 +979,8 @@ public sealed class SkadiUltraAssist : IDisposable
             }
         }
 
-        if (_strategy.SupportsTimedTauntLoop && _pendingForceSkill == 0 &&
+        if (_strategy.SupportsTimedTauntLoop && _strategy.RequiresEnrageScroll(_activeRole) &&
+            _pendingForceSkill == 0 &&
             _strategy.ShouldTauntOnTick(_activeRole, bossHp, bossMaxHp, DateTimeOffset.UtcNow))
         {
             _pendingForceSkill = 5;
@@ -990,9 +1001,12 @@ public sealed class SkadiUltraAssist : IDisposable
         }
 
         int healSkill = _strategy.GetSmartHealSkillIndex(_activeRole);
+        int effectiveHealThreshold = _strategy.ShouldHoldNonEmergencyHeal(_activeRole, bossHp, bossMaxHp)
+            ? 45
+            : SmartHealThresholdPercent;
         if (!healSuppressed && healSkill > 0 && _pendingForceSkill == 0 && (DateTimeOffset.UtcNow - _lastHealUtc).TotalMilliseconds >= 450)
         {
-            if (IsPartyBelowHpThreshold(SmartHealThresholdPercent))
+            if (IsPartyBelowHpThreshold(effectiveHealThreshold))
             {
                 _lastHealUtc = DateTimeOffset.UtcNow;
                 try
@@ -1381,11 +1395,12 @@ public sealed class SkadiUltraAssist : IDisposable
         return boss;
     }
 
-    private void EnsureStrategyForBoss(SkadiUltraBoss boss)
+    private bool EnsureStrategyForBoss(SkadiUltraBoss boss)
     {
         if (_strategy.Boss == boss)
-            return;
+            return false;
         _strategy = UltraBossStrategyFactory.Create(boss);
+        return true;
     }
 
     private static string GetSharedCounterFilePath(string roomKey)

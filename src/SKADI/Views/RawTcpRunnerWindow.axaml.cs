@@ -74,8 +74,14 @@ public partial class RawTcpRunnerWindow : Window
     private readonly ObservableCollection<RawTcpSlotItem> _slots = new();
     private readonly object _logLock = new();
     private readonly StringBuilder _allLogBuffer = new();
+    private readonly record struct InternalTelemetryEvent(
+        DateTime TimestampUtc,
+        string Username,
+        string Category,
+        string Message);
+
     private readonly object _telemetryLock = new();
-    private readonly Queue<Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent> _telemetryEvents = new(150);
+    private readonly Queue<InternalTelemetryEvent> _telemetryEvents = new(150);
     private readonly string _logDir;
     private readonly string _scriptsDir;
     private readonly string _sessionLogPath;
@@ -105,7 +111,7 @@ public partial class RawTcpRunnerWindow : Window
         {
             if (_telemetryEvents.Count >= 150)
                 _telemetryEvents.Dequeue();
-            _telemetryEvents.Enqueue(new Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent(
+            _telemetryEvents.Enqueue(new InternalTelemetryEvent(
                 DateTime.UtcNow,
                 string.IsNullOrWhiteSpace(username) ? "SKADI" : username,
                 category,
@@ -115,14 +121,23 @@ public partial class RawTcpRunnerWindow : Window
 
     public IReadOnlyList<Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent> DrainTelemetryEvents()
     {
+        InternalTelemetryEvent[] snapshot;
         lock (_telemetryLock)
         {
             if (_telemetryEvents.Count == 0)
                 return Array.Empty<Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent>();
-            var list = _telemetryEvents.ToArray();
+            snapshot = _telemetryEvents.ToArray();
             _telemetryEvents.Clear();
-            return list;
         }
+
+        var result = new Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent[snapshot.Length];
+        for (int i = 0; i < snapshot.Length; i++)
+        {
+            InternalTelemetryEvent ev = snapshot[i];
+            result[i] = new Skua.App.Avalonia.Bridges.Skadi.SkadiTelemetryEvent(
+                ev.TimestampUtc, ev.Username, ev.Category, ev.Message);
+        }
+        return result;
     }
 
     public IReadOnlyList<Skua.App.Avalonia.Bridges.Skadi.SkadiSlotTelemetry> GetSquadTelemetry()

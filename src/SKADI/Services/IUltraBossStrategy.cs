@@ -49,6 +49,7 @@ public interface IUltraBossStrategy
     bool RequiresEnrageScroll(SkadiUltraRole role);
     string GetCanonicalClassName(SkadiUltraRole role, string? customClassOverride = null);
     int GetSmartHealSkillIndex(SkadiUltraRole role);
+    bool ShouldHoldNonEmergencyHeal(SkadiUltraRole role, int bossHp, int bossMaxHp) => false;
 
     UltraActionDecision ProcessCtPacket(JObject ctObj, SkadiUltraRole role, string? equippedClassName = null);
     UltraActionDecision EvaluateStateReset(bool playerAlive, string currentCell, int bossHp, int bossMaxHp);

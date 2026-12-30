@@ -86,16 +86,6 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
         return (Math.Abs(truthTurn) % 2) == 0 ? "AP" : "LR";
     }
 
-    public static string ResolveRoundRobinTaunter(int tauntTurn)
-    {
-        return (Math.Abs(tauntTurn) % 3) switch
-        {
-            0 => "LR",
-            1 => "LOO",
-            _ => "AP"
-        };
-    }
-
     public static (string? TauntClass, string? MoveClass, UltraMoveTarget MoveDir, int WaitMs) WhatActionRaw(int speakerCounter)
     {
         return speakerCounter switch

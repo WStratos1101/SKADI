@@ -3,7 +3,7 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.7.0
+  version: 2.8.0
   official_release_date: 2026-12-30
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
@@ -23,14 +23,14 @@
 </p>
 
 <p>
-  Current release <code>v2.7.0</code> · 2026-12-30 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
+  Current release <code>v2.8.0</code> · 2026-12-30 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/release-v2.7.0-007ACC?style=flat-square" alt="Release v2.7.0" />
+  <img src="https://img.shields.io/badge/release-v2.8.0-007ACC?style=flat-square" alt="Release v2.8.0" />
   <img src="https://img.shields.io/badge/GPU-0%25%20Raw--TCP-4CBB17?style=flat-square" alt="0% GPU Raw-TCP" />
   <img src="https://img.shields.io/badge/ultras-11%20Bosses-E05D44?style=flat-square" alt="11 Ultra Bosses" />
-  <img src="https://img.shields.io/badge/tests-15%2F15%20PASS-4CBB17?style=flat-square" alt="15/15 PASS" />
+  <img src="https://img.shields.io/badge/tests-44%2F44%20PASS-4CBB17?style=flat-square" alt="44/44 PASS" />
   <img src="https://img.shields.io/badge/partnership-MacSkua%20x%20SKADI-2E8B57?style=flat-square" alt="MacSkua x SKADI" />
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-555555?style=flat-square" alt="All Rights Reserved" />
 </p>
@@ -46,7 +46,7 @@
 <h3>⬇️ <a href="https://github.com/WStratos1101/SKADI/releases/latest">Download Latest (Releases)</a> · <a href="https://github.com/WStratos1101/SKADI/releases">All Releases</a> · <a href="https://github.com/WStratos1101/MacSkua/releases/latest">Bundled MacSkua</a></h3>
 
 <p>
-  Official standalone repository and release record of SKADI Assistant <code>v2.7.0</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
+  Official standalone repository and release record of SKADI Assistant <code>v2.8.0</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
 </p>
 
 <p><em>Vietnamese guide first (<a href="#english">jump to Full English below</a>).</em></p>
@@ -72,25 +72,27 @@ Mở nhiều tài khoản phụ theo cách truyền thống buộc máy phải c
 ### Nâng cấp & Lịch sử phiên bản
 
 <details open>
-<summary>Nâng cấp nổi bật ở v2.7.0 (nhấn để thu gọn / mở rộng)</summary>
+<summary>Nâng cấp nổi bật ở v2.8.0 (nhấn để thu gọn / mở rộng)</summary>
 
 | Hạng mục | Chi tiết |
 | --- | --- |
-| Trọn bộ 11 Ultra Boss (Daily & Weekly) | Mở rộng lõi Ultra Boss lên 11 trận đánh: Speaker, Ezrajal, Warden, Engineer, Tyndarius, Drago, Nulgath, Dage, Darkon, Champion Drakath và Gramiel, kèm kiểm tra sẵn sàng Class và Scroll trước khi vào trận. |
-| Tự phục hồi lệch trạng thái Quest | Bổ sung cơ chế tự phát hiện và đồng bộ lại trạng thái nhiệm vụ cùng kho đồ khi máy chủ từ chối trả quest nhiều lần, kết hợp gia cố toàn bộ 10 cơ chế Quest cốt lõi. |
-| Tự động đổi Class & trang bị Boost (Assistant) | Thêm tùy chọn tự chuyển class Farm/Solo từ Inventory hoặc Bank và tự mặc đồ Boost khi chạy chế độ Assistant (mặc định tắt, không can thiệp vào chế độ Bot hay Ultra). |
-| Độ ổn định dài hạn 72 giờ & 15/15 bài test | Áp dụng điều phối ưu tiên gói tin (chiến đấu, di chuyển, hồi máu và taunt Ultra không bị nghẽn), giới hạn bộ nhớ an toàn cho phiên treo dài (đã kiểm chứng mô phỏng 72 giờ cho đội 4 và 7 tài khoản, 0 lỗi) và vượt qua 15/15 bài kiểm thử hồi quy tự động. |
-| Tách module độc lập & Squad Monitor | Phát hành dưới dạng binary độc lập (`Modules/SKADI/MacSkua.Skadi.dll`), cập nhật trực tiếp trên thanh công cụ, nạp theo phiên bản mới nhất, lưu đội hình tự động, chạy song song `.cs`/`.gbot` và cung cấp dữ liệu trực tiếp cho Squad Monitor. |
+| Hoàn thiện lõi Assistant Ultra (11 Boss) | Chuẩn hóa chính xác Cell, Pad và QuestID cho Ultra Darkon (`r2`), Champion Drakath (`r2`), Ultra Gramiel (`r2`/`Down`, `#10301`), Ultra Dage (`Right`) và Ultra Nulgath (`Right`). Khóa bảo vệ không tự heal khi dính `Noxious Decay`, hỗ trợ giữ heal theo giai đoạn HP ở Darkon, nhận diện nhịp `ct` cho Darkon/Gramiel và tự reset sạch trạng thái khi đổi boss giữa phiên. |
+| Kiến trúc lõi Raw-TCP mới & đồng bộ GCD | Tách sạch lõi Raw-TCP thành `AqwStateStore`, `AqwPacketReducer` và `AqwActionDispatcher`, bổ sung mapping `world.GCDTS`, `world.GCD` và `world.loadHouseInventory` để các script tự canh GCD chạy chuẩn 0% GPU. |
+| Kiểm thử Virtual toàn diện (44/44 PASS) | Kiểm chứng mô phỏng SmartFoxServer loopback cho trọn bộ 11 Ultra Boss x 3 lượt liên tiếp/boss (33 lượt đánh giả lập) cùng kiểm thử GCD, kho đồ, Quest Desync và chiến đấu đa tiến trình (44/44 bài test PASS). |
+| Tự phục hồi Quest & Auto-Loadout | Tự phát hiện và đồng bộ lại nhiệm vụ + kho đồ khi bị từ chối trả quest nhiều lần, kèm tùy chọn Auto Class & Boost Gear trong Assistant (mặc định tắt, không can thiệp Bot/Ultra). |
+| Tách module độc lập & Squad Monitor | Phát hành dưới dạng binary độc lập (`Modules/SKADI/MacSkua.Skadi.dll`), cập nhật trực tiếp trên thanh công cụ, nạp theo phiên bản mới nhất, chạy song song `.cs`/`.gbot` và cung cấp dữ liệu trực tiếp cho Squad Monitor. |
 
 </details>
 
 <details>
-<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.7.0)</summary>
+<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.0)</summary>
 
 Mốc phát hành đối chiếu từ [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) và [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | Phiên bản SKADI | Bản MacSkua đi kèm | Ngày phát hành | Điểm thay đổi chính |
 | --- | --- | --- | --- |
+| `v2.8.0` | `MacSkua v2.6.0` | `2026-12-30` | Tách lõi Raw-TCP (`AqwStateStore` / `AqwPacketReducer` / `AqwActionDispatcher`), bổ sung `world.GCDTS`/`world.GCD`/`world.loadHouseInventory`, chuẩn hóa Cell/Pad/QuestID và bảo vệ heal cho 11 Ultra Boss, đạt 44/44 bài test tự động (gồm 33 lượt giả lập 11 Ultra Boss). |
+| `v2.7.1` | `MacSkua v2.6.0` | `2026-12-30` | Tách riêng nút Load Script và Run, thêm lớp bảo vệ cấu hình và dừng an toàn trước khi khởi chạy lại. |
 | `v2.7.0` | `MacSkua v2.6.0` | `2026-12-30` | Mở rộng lên 11 Ultra Boss ngày và tuần kèm kiểm tra sẵn sàng trước trận, tự phục hồi lệch trạng thái Quest, thêm tùy chọn Auto Class & Boost Gear trong Assistant và đạt 15/15 bài test hồi quy tự động. |
 | `v2.6.0` | `MacSkua v2.6.0` | `2026-12-29` | Điều phối ưu tiên gói tin chiến đấu và Ultra, gia cố toàn bộ 10 cơ chế Quest, giới hạn bộ nhớ dài hạn (kiểm chứng mô phỏng 72 giờ cho đội 4 và 7 tài khoản, 0 lỗi) và tích hợp dữ liệu cho Squad Monitor. |
 | `v2.5.2` | `MacSkua v2.5.0` | `2026-12-29` | Gia cố giao thức Raw-TCP, nạp DLL theo phiên bản mới nhất, lưu tự động đội hình và bổ sung kiểm thử hồi quy tự động. |
@@ -138,25 +140,27 @@ Running multiple alt accounts through traditional Flash/Ruffle windows quickly s
 ### Upgrades & Version History
 
 <details open>
-<summary>Key upgrades in v2.7.0 (click to collapse / expand)</summary>
+<summary>Key upgrades in v2.8.0 (click to collapse / expand)</summary>
 
 | Area | Details |
 | --- | --- |
-| 11 Daily & Weekly Ultra Bosses | Expanded Ultra orchestration to cover Speaker, Ezrajal, Warden, Engineer, Tyndarius, Drago, Nulgath, Dage, Darkon, Champion Drakath, and Gramiel, complete with pre-flight Class and Scroll readiness checks. |
-| Automatic Quest Desync Recovery | Detects repeated quest turn-in rejections, resets local quest state cleanly, and resyncs inventory automatically, backed by hardened handling across all 10 core Quest mechanics. |
-| Optional Assist Auto-Loadout | Adds optional Farm/Solo class switching from Inventory or Bank and automatic Boost Gear equipping in Assistant mode (off by default, never interferes with Bot or Ultra modes). |
-| 72-Hour Long-Run Stability & 15/15 Tests | Priority-aware outbound packet pacing ensures combat, movement, heals, and Ultra taunts never stall. Bounded long-run memory caches are verified in 72-hour 4-account and 7-account simulations (0 errors) alongside 15/15 automated regression tests. |
+| Complete 11-Boss Ultra Assistant | Corrected exact Cell, Pad, and QuestID metadata for Ultra Darkon (`r2`), Champion Drakath (`r2`), Ultra Gramiel (`r2`/`Down`, `#10301`), Ultra Dage (`Right`), and Ultra Nulgath (`Right`). Gated delayed Zone A heals strictly off heal-reversal bosses (`Noxious Decay`), added phase-aware Darkon heal-hold and `ct` detection for Darkon/Gramiel, and ensured clean state reset when switching bosses mid-session. |
+| Modular Raw-TCP Engine & GCD Bridge | Refactored the Raw-TCP core into `AqwStateStore`, `AqwPacketReducer`, and `AqwActionDispatcher`, and mapped `world.GCDTS`, `world.GCD`, and `world.loadHouseInventory` so GCD-aware scripts run natively at 0% GPU. |
+| Full Virtual Boss Verification (44/44 PASS) | Verified all 11 Daily & Weekly Ultra Bosses across 3 consecutive loopback SmartFoxServer runs each (33 virtual encounters), alongside GCD, inventory, Quest Desync, and multi-process taunt regression tests (44/44 PASS). |
+| Quest Desync Recovery & Optional Auto-Loadout | Automatically recovers local quest state and resyncs inventory after repeated turn-in rejections, with optional Farm/Solo class switching and Boost Gear equipping in Assistant mode (off by default). |
 | Standalone Module & Squad Monitor | Packaged as an independent binary (`Modules/SKADI/MacSkua.Skadi.dll`) with toolbar updates, automatic newest-version loading, persistent squad rosters, `.cs`/`.gbot` execution, and live Squad Monitor telemetry. |
 
 </details>
 
 <details>
-<summary>Full release timeline (v2.2.0 to v2.7.0)</summary>
+<summary>Full release timeline (v2.2.0 to v2.8.0)</summary>
 
 Cross-referenced from [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) and [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | SKADI Version | Bundled MacSkua Release | Release Date | Highlights |
 | --- | --- | --- | --- |
+| `v2.8.0` | `MacSkua v2.6.0` | `2026-12-30` | Modular Raw-TCP engine (`AqwStateStore` / `AqwPacketReducer` / `AqwActionDispatcher`), `world.GCDTS`/`world.GCD`/`world.loadHouseInventory` bridge, verified Cell/Pad/QuestID & heal guards across all 11 Ultra Bosses, and 44/44 automated tests (including 33 virtual Ultra Boss runs). |
+| `v2.7.1` | `MacSkua v2.6.0` | `2026-12-30` | Separated Load Script and Run actions, added configuration guard, and enforced safe stop-before-start. |
 | `v2.7.0` | `MacSkua v2.6.0` | `2026-12-30` | Expanded to 11 Daily & Weekly Ultra Bosses with pre-flight readiness checks, automatic Quest Desync recovery, optional Assist Auto Class & Boost Gear, and 15/15 automated regression tests. |
 | `v2.6.0` | `MacSkua v2.6.0` | `2026-12-29` | Priority-aware combat/Ultra packet pacing, hardened all 10 Quest mechanics, bounded long-run memory caches (verified in 72-hour 4-acc and 7-acc simulations with 0 errors), and full Squad Monitor telemetry. |
 | `v2.5.2` | `MacSkua v2.5.0` | `2026-12-29` | Hardened Raw-TCP reliability, version-aware module loading, persistent squad roster, and automated regression tests. |

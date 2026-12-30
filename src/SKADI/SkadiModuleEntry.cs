@@ -26,7 +26,7 @@ public sealed class SkadiModuleEntry : ISkadiModule
     private static string FormatAssemblyVersion()
     {
         Version? v = typeof(SkadiModuleEntry).Assembly.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.7.1";
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.8.0";
     }
 
     public string ModuleVersion => ResolvedVersion;
@@ -59,6 +59,10 @@ public sealed class SkadiModuleEntry : ISkadiModule
         return new SkadiAssistControllerAdapter(new SkadiAssistEngine(bot, scriptManager, concreteFlash, logCallback));
     }
 
+    private static readonly bool HostSupportsTelemetry =
+        typeof(ISkadiWindow).GetMethod("GetSquadTelemetry") is not null &&
+        typeof(ISkadiWindow).GetMethod("DrainTelemetryEvents") is not null;
+
     public ISkadiWindow CreateWindow(ISkadiHost host)
     {
         RawTcpRunnerWindow window = new(
@@ -66,8 +70,14 @@ public sealed class SkadiModuleEntry : ISkadiModule
             leaderMapProvider: host.TryGetOpenTabMap,
             leaderClassProvider: host.TryGetOpenTabClass,
             firstTabServerProvider: host.TryGetFirstTabServer);
-        return new SkadiWindowAdapter(window);
+        return HostSupportsTelemetry
+            ? CreateTelemetryWindowAdapter(window)
+            : new LegacySkadiWindowAdapter(window);
     }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static ISkadiWindow CreateTelemetryWindowAdapter(RawTcpRunnerWindow window)
+        => new TelemetrySkadiWindowAdapter(window);
 
     public SkadiAutopilotConfig LoadAutopilotConfig()
     {
@@ -147,11 +157,11 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public void Dispose() => _engine.Dispose();
     }
 
-    private sealed class SkadiWindowAdapter : ISkadiWindow
+    private class LegacySkadiWindowAdapter : ISkadiWindow
     {
-        private readonly RawTcpRunnerWindow _window;
+        protected readonly RawTcpRunnerWindow _window;
 
-        public SkadiWindowAdapter(RawTcpRunnerWindow window)
+        public LegacySkadiWindowAdapter(RawTcpRunnerWindow window)
         {
             _window = window;
         }
@@ -169,13 +179,21 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public void ForwardLeaderMap(string leaderName, string fullMap, string cell = "", string pad = "", string leaderClass = "")
             => _window.ForwardLeaderMap(leaderName, fullMap, cell, pad, leaderClass);
         public string GetDiagnosticSummary() => _window.GetDiagnosticSummary();
-        public IReadOnlyList<SkadiSlotTelemetry> GetSquadTelemetry() => _window.GetSquadTelemetry();
-        public IReadOnlyList<SkadiTelemetryEvent> DrainTelemetryEvents() => _window.DrainTelemetryEvents();
         public Task StartAllFromHostAsync(bool calledFromLauncherHost = false)
             => _window.StartAllFromHostAsync(calledFromLauncherHost);
         public void StopAllFromHost() => _window.StopAllFromHost();
         public void LoadBotScriptFromHost(string path) => _window.LoadBotScriptFromHost(path);
         public void SetSameRoomFromHost(bool enabled, int roomNumber) => _window.SetSameRoomFromHost(enabled, roomNumber);
         public void Close() => _window.ShutdownAndClose();
+    }
+
+    private sealed class TelemetrySkadiWindowAdapter : LegacySkadiWindowAdapter, ISkadiWindow
+    {
+        public TelemetrySkadiWindowAdapter(RawTcpRunnerWindow window) : base(window)
+        {
+        }
+
+        public IReadOnlyList<SkadiSlotTelemetry> GetSquadTelemetry() => _window.GetSquadTelemetry();
+        public IReadOnlyList<SkadiTelemetryEvent> DrainTelemetryEvents() => _window.DrainTelemetryEvents();
     }
 }
