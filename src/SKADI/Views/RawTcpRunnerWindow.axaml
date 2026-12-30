@@ -246,14 +246,17 @@
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
               </Grid>
-              <Grid ColumnDefinitions="*,3,Auto,3,Auto">
+              <Grid ColumnDefinitions="*,3,Auto,3,Auto,3,Auto">
                 <Button Grid.Column="0" Click="LoadBot_Click" Classes="tac-btn" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" ToolTip.Tip="Load Skua .cs or .gbot script">
                   <TextBlock Text="Load Script" FontSize="10.5" VerticalAlignment="Center" />
                 </Button>
-                <Button Grid.Column="2" x:Name="ScriptOptionsButton" Click="ScriptOptions_Click" Classes="tac-btn" IsEnabled="False" ToolTip.Tip="Configure shared Script Options (.cfg)">
+                <Button Grid.Column="2" x:Name="RunBotButton" Click="RunBot_Click" Classes="tac-primary" IsEnabled="False" Padding="8,4" ToolTip.Tip="Run loaded script on SKADI squad">
+                  <TextBlock Text="Run" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </Button>
+                <Button Grid.Column="4" x:Name="ScriptOptionsButton" Click="ScriptOptions_Click" Classes="tac-btn" IsEnabled="False" ToolTip.Tip="Configure shared Script Options (.cfg)">
                   <TextBlock Text="Opt" FontSize="10.5" VerticalAlignment="Center" />
                 </Button>
-                <Button Grid.Column="4" x:Name="ClearBotButton" Click="ClearBot_Click" IsVisible="False" Classes="icon-btn" ToolTip.Tip="Clear loaded script">
+                <Button Grid.Column="6" x:Name="ClearBotButton" Click="ClearBot_Click" IsVisible="False" Classes="icon-btn" ToolTip.Tip="Clear loaded script">
                   <materialIcons:MaterialIcon Kind="Close" Width="13" Height="13" Foreground="#8B92A0" />
                 </Button>
               </Grid>

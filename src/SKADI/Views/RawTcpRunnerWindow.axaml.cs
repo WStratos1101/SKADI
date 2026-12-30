@@ -1286,7 +1286,9 @@ public partial class RawTcpRunnerWindow : Window
         _startAllCts = cts;
         CancellationToken startCt = cts.Token;
 
-        bool configuredPreStart = calledFromLauncherHost;
+        bool configuredPreStart = calledFromLauncherHost
+            && !string.IsNullOrWhiteSpace(_loadedBotPath)
+            && ScriptConfigAlreadyExists(_loadedBotPath);
         if (!configuredPreStart && _settings.Mode == SkadiMode.Bot &&
             !string.IsNullOrWhiteSpace(_loadedBotPath) && File.Exists(_loadedBotPath) &&
             _slots.Any(s => s.BackendConnected && s.BackendPort > 0))
@@ -1849,6 +1851,12 @@ public partial class RawTcpRunnerWindow : Window
         if (_sameRoomEnabled && _sameRoomNumber > 0)
             await SendSlotCommandAsync(slot, new { cmd = "setSameRoom", enabled = true, roomNumber = _sameRoomNumber });
 
+        if (slot.ScriptRunning)
+        {
+            await SendSlotCommandAsync(slot, new { cmd = "stopScript" }, timeoutMs: 6_000);
+            await Task.Delay(200);
+        }
+
         string? loadResp = await SendSlotCommandAsync(slot, new { cmd = "loadScript", path = scriptPath }, timeoutMs: 10_000);
         if (!IsBackendCommandOk(loadResp, out string? loadErr))
         {
@@ -2050,12 +2058,28 @@ public partial class RawTcpRunnerWindow : Window
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
                 return;
 
+            ApplyModeUi(SkadiMode.Bot, pushToBackends: true);
             ApplyLoadedBotPath(path, fromHost: false);
         }
         catch (Exception ex)
         {
             AppendGlobalLog($"[Bot] Load error: {ex.Message}");
         }
+    }
+
+    private async void RunBot_Click(object? sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_loadedBotPath) || !File.Exists(_loadedBotPath))
+            return;
+
+        ApplyModeUi(SkadiMode.Bot, pushToBackends: false);
+        if (_slots.Count == 0)
+        {
+            SetAddDrawerExpanded(true);
+            return;
+        }
+
+        await StartAllFromHostAsync(calledFromLauncherHost: false);
     }
 
     private void ApplyLoadedBotPath(string path, bool fromHost)
@@ -2275,6 +2299,8 @@ public partial class RawTcpRunnerWindow : Window
         bool hasSlots = _slots.Count > 0;
         EmptyRosterState.IsVisible = !hasSlots;
         RosterListBox.IsVisible = hasSlots;
+        if (RunBotButton is not null)
+            RunBotButton.IsEnabled = hasSlots && !string.IsNullOrWhiteSpace(_loadedBotPath) && File.Exists(_loadedBotPath);
 
         bool anyRunning = running > 0;
         PrimaryRunText.Text = anyRunning ? "Disconnect" : "Start All";
