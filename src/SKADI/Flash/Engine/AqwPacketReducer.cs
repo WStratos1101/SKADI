@@ -2024,6 +2024,32 @@ internal sealed class AqwPacketReducer
                         if (_state.QuestTree.TryGetValue(qid, out JObject? qObj))
                             qObj["status"] = "p";
                     }
+
+                    if (_state.QuestTree.TryGetValue(qid, out JObject? rejectedQuest) &&
+                        rejectedQuest["turnin"] is JArray rejectedTurnins)
+                    {
+                        bool clampedTemp = false;
+                        foreach (JObject req in rejectedTurnins.OfType<JObject>())
+                        {
+                            int reqId = req["ItemID"]?.Value<int>() ?? 0;
+                            int reqQty = Math.Max(1, req["iQty"]?.Value<int>() ?? 1);
+                            if (reqId > 0 && _state.TempItems.TryGetValue(reqId, out JObject? tempItem))
+                            {
+                                int curQty = tempItem["iQty"]?.Value<int>() ?? 0;
+                                int targetQty = rejectCount >= 2 ? 0 : Math.Min(curQty, Math.Max(0, reqQty - 1));
+                                if (targetQty < curQty)
+                                {
+                                    if (targetQty <= 0)
+                                        _state.TempItems.Remove(reqId);
+                                    else
+                                        tempItem["iQty"] = targetQty;
+                                    clampedTemp = true;
+                                }
+                            }
+                        }
+                        if (clampedTemp)
+                            _state.RecomputeQuestStatusesLocked(now);
+                    }
                 }
             }
 

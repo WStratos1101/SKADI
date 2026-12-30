@@ -3,7 +3,7 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.8.0
+  version: 2.8.1
   official_release_date: 2026-12-30
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
@@ -23,11 +23,11 @@
 </p>
 
 <p>
-  Current release <code>v2.8.0</code> · 2026-12-30 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
+  Current release <code>v2.8.1</code> · 2026-12-30 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/release-v2.8.0-007ACC?style=flat-square" alt="Release v2.8.0" />
+  <img src="https://img.shields.io/badge/release-v2.8.1-007ACC?style=flat-square" alt="Release v2.8.1" />
   <img src="https://img.shields.io/badge/GPU-0%25%20Raw--TCP-4CBB17?style=flat-square" alt="0% GPU Raw-TCP" />
   <img src="https://img.shields.io/badge/ultras-11%20Bosses-E05D44?style=flat-square" alt="11 Ultra Bosses" />
   <img src="https://img.shields.io/badge/tests-44%2F44%20PASS-4CBB17?style=flat-square" alt="44/44 PASS" />
@@ -46,7 +46,7 @@
 <h3>⬇️ <a href="https://github.com/WStratos1101/SKADI/releases/latest">Download Latest (Releases)</a> · <a href="https://github.com/WStratos1101/SKADI/releases">All Releases</a> · <a href="https://github.com/WStratos1101/MacSkua/releases/latest">Bundled MacSkua</a></h3>
 
 <p>
-  Official standalone repository and release record of SKADI Assistant <code>v2.8.0</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
+  Official standalone repository and release record of SKADI Assistant <code>v2.8.1</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
 </p>
 
 <p><em>Vietnamese guide first (<a href="#english">jump to Full English below</a>).</em></p>
@@ -85,12 +85,13 @@ Mở nhiều tài khoản phụ theo cách truyền thống buộc máy phải c
 </details>
 
 <details>
-<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.0)</summary>
+<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.1)</summary>
 
 Mốc phát hành đối chiếu từ [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) và [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | Phiên bản SKADI | Bản MacSkua đi kèm | Ngày phát hành | Điểm thay đổi chính |
 | --- | --- | --- | --- |
+| `v2.8.1` | `MacSkua v2.6.0` | `2026-12-30` | Sửa lỗi QuestSync báo hoàn thành ảo, tự động nhặt vật phẩm nhiệm vụ và hỗ trợ Quest chọn thưởng; tự bật nhặt AC Drops/insignia và xác minh trả quest ở chế độ Ultra; chặn spam BankSync khi thiếu class; chặn SmartHeal phá combo CSS/CSH/AI; và kẹp bộ đếm TempItem khi bị lệch Quest. |
 | `v2.8.0` | `MacSkua v2.6.0` | `2026-12-30` | Tách lõi Raw-TCP (`AqwStateStore` / `AqwPacketReducer` / `AqwActionDispatcher`), bổ sung `world.GCDTS`/`world.GCD`/`world.loadHouseInventory`, chuẩn hóa Cell/Pad/QuestID và bảo vệ heal cho 11 Ultra Boss, đạt 44/44 bài test tự động (gồm 33 lượt giả lập 11 Ultra Boss). |
 | `v2.7.1` | `MacSkua v2.6.0` | `2026-12-30` | Tách riêng nút Load Script và Run, thêm lớp bảo vệ cấu hình và dừng an toàn trước khi khởi chạy lại. |
 | `v2.7.0` | `MacSkua v2.6.0` | `2026-12-30` | Mở rộng lên 11 Ultra Boss ngày và tuần kèm kiểm tra sẵn sàng trước trận, tự phục hồi lệch trạng thái Quest, thêm tùy chọn Auto Class & Boost Gear trong Assistant và đạt 15/15 bài test hồi quy tự động. |
@@ -153,12 +154,13 @@ Running multiple alt accounts through traditional Flash/Ruffle windows quickly s
 </details>
 
 <details>
-<summary>Full release timeline (v2.2.0 to v2.8.0)</summary>
+<summary>Full release timeline (v2.2.0 to v2.8.1)</summary>
 
 Cross-referenced from [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) and [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | SKADI Version | Bundled MacSkua Release | Release Date | Highlights |
 | --- | --- | --- | --- |
+| `v2.8.1` | `MacSkua v2.6.0` | `2026-12-30` | Fixed QuestSync false-positive completion logs, auto-registered required quest drops & choice-reward fallback, enabled AC/insignia drop pickup and verified quest turn-in in Ultra mode, stopped missing-class BankSync loops, protected CSS/CSH/AI combos from SmartHeal, and clamped desynced TempItems on rejected `ccqr`. |
 | `v2.8.0` | `MacSkua v2.6.0` | `2026-12-30` | Modular Raw-TCP engine (`AqwStateStore` / `AqwPacketReducer` / `AqwActionDispatcher`), `world.GCDTS`/`world.GCD`/`world.loadHouseInventory` bridge, verified Cell/Pad/QuestID & heal guards across all 11 Ultra Bosses, and 44/44 automated tests (including 33 virtual Ultra Boss runs). |
 | `v2.7.1` | `MacSkua v2.6.0` | `2026-12-30` | Separated Load Script and Run actions, added configuration guard, and enforced safe stop-before-start. |
 | `v2.7.0` | `MacSkua v2.6.0` | `2026-12-30` | Expanded to 11 Daily & Weekly Ultra Bosses with pre-flight readiness checks, automatic Quest Desync recovery, optional Assist Auto Class & Boost Gear, and 15/15 automated regression tests. |

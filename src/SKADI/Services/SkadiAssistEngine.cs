@@ -58,6 +58,9 @@ public sealed class SkadiAssistEngine : IDisposable
     private string _leaderPad = string.Empty;
     private string _leaderClass = string.Empty;
     private string _lastSkillKey = string.Empty;
+    private string _missingDesiredClass = string.Empty;
+    private readonly object _questDropsLock = new();
+    private readonly HashSet<string> _questSyncRequiredDrops = new(StringComparer.OrdinalIgnoreCase);
 
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
@@ -299,16 +302,39 @@ public sealed class SkadiAssistEngine : IDisposable
                         _bot.Quests.Accept(questId);
                         _log($"[SKADI:QuestSync] Auto-accepted quest {questId} (synced from Leader).");
                     }
+                    RegisterQuestSyncRequiredDrops(questId);
                 }
                 else if (normalized == "complete")
                 {
                     try { _bot.Quests.EnsureLoad(questId); } catch { }
+                    RegisterQuestSyncRequiredDrops(questId);
+                    await PickupPendingQuestDropsAsync(questId).ConfigureAwait(false);
+
                     bool wasInProgress = _bot.Quests.IsInProgress(questId);
                     bool completed = _bot.Quests.Complete(questId);
-                    if (completed || wasInProgress)
+
+                    if (!completed && _bot.Quests.IsInProgress(questId))
+                    {
+                        int fallbackRewardId = ResolveFirstRewardItemId(questId);
+                        if (fallbackRewardId > 0)
+                        {
+                            await Task.Delay(350).ConfigureAwait(false);
+                            completed = _bot.Quests.Complete(questId, fallbackRewardId);
+                        }
+                    }
+
+                    if (completed)
+                    {
                         _log($"[SKADI:QuestSync] Auto-completed quest {questId} (synced from Leader).");
+                    }
+                    else if (wasInProgress)
+                    {
+                        _log($"[SKADI:QuestSync] FAILED to complete quest {questId} (server rejected turn-in - missing drops or reward choice).");
+                    }
                     else
-                        _log($"[SKADI:QuestSync] Sent turn-in for quest {questId} (not tracked locally — synced from Leader).");
+                    {
+                        _log($"[SKADI:QuestSync] Skipped turn-in for quest {questId} (not active on this account).");
+                    }
                 }
             }
             catch (Exception ex)
@@ -752,13 +778,13 @@ public sealed class SkadiAssistEngine : IDisposable
                         break;
 
                     case ".acc" when cfg.LootQuest.QuestSync && int.TryParse(arg, out int accId):
-                        _bot.Quests.Accept(accId);
-                        _log($"[SKADI:Chat] Accepted quest {accId}");
+                        SyncQuestFromLeader("accept", accId);
+                        _log($"[SKADI:Chat] Requested accept quest {accId}");
                         break;
 
                     case ".turnin" when cfg.LootQuest.QuestSync && int.TryParse(arg, out int tiId):
-                        _bot.Quests.Complete(tiId);
-                        _log($"[SKADI:Chat] Turned in quest {tiId}");
+                        SyncQuestFromLeader("complete", tiId);
+                        _log($"[SKADI:Chat] Requested turn-in quest {tiId}");
                         break;
 
                     case ".park":
@@ -897,7 +923,9 @@ public sealed class SkadiAssistEngine : IDisposable
                 ?? string.Empty;
 
             int primaryHeal = ResolveClassHealSkillIndex(currentClass);
-            if (primaryHeal > 0 && _bot.Skills.CanUseSkill(primaryHeal))
+            if (primaryHeal <= 0)
+                return;
+            if (_bot.Skills.CanUseSkill(primaryHeal))
             {
                 _bot.Skills.UseSkill(primaryHeal);
                 return;
@@ -915,6 +943,11 @@ public sealed class SkadiAssistEngine : IDisposable
         if (string.IsNullOrWhiteSpace(className))
             return 2;
         string cls = className.Trim().ToLowerInvariant();
+        if (cls.Contains("chrono shadow") || cls == "css" || cls == "csh" ||
+            cls.Contains("arcana invoker") || cls == "ai")
+        {
+            return 0;
+        }
         if (cls.Contains("legion revenant") || cls == "lr" ||
             cls.Contains("stonecrusher") || cls == "sc" ||
             cls.Contains("lightcaster") || cls == "lc" ||
@@ -962,13 +995,19 @@ public sealed class SkadiAssistEngine : IDisposable
 
         if (string.IsNullOrWhiteSpace(desiredClass))
         {
+            _missingDesiredClass = string.Empty;
             desiredClass = currentClassName;
         }
         else
         {
-            if (!string.Equals(currentClassName, desiredClass, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(currentClassName, desiredClass, StringComparison.OrdinalIgnoreCase))
             {
-                if ((DateTimeOffset.UtcNow - _lastClassEquipAttemptUtc).TotalSeconds >= 8.0)
+                _missingDesiredClass = string.Empty;
+            }
+            else
+            {
+                bool alreadyConfirmedMissing = string.Equals(_missingDesiredClass, desiredClass, StringComparison.OrdinalIgnoreCase);
+                if (!alreadyConfirmedMissing && (DateTimeOffset.UtcNow - _lastClassEquipAttemptUtc).TotalSeconds >= 8.0)
                 {
                     _lastClassEquipAttemptUtc = DateTimeOffset.UtcNow;
                     try
@@ -981,9 +1020,15 @@ public sealed class SkadiAssistEngine : IDisposable
                                 _bot.Bank.ToInventory(desiredClass);
                         }
                         if (_bot.Inventory.Contains(desiredClass))
+                        {
+                            _missingDesiredClass = string.Empty;
                             _bot.Inventory.EquipItem(desiredClass);
+                        }
                         else
-                            _log($"[SKADI:Assist] Class '{desiredClass}' not owned — keeping '{currentClassName}'.");
+                        {
+                            _missingDesiredClass = desiredClass;
+                            _log($"[SKADI:Assist] Class '{desiredClass}' not owned - keeping '{currentClassName}' (won't re-check Bank until class changes).");
+                        }
                     }
                     catch { }
                 }
@@ -1102,21 +1147,30 @@ public sealed class SkadiAssistEngine : IDisposable
                 }
             }
 
+            string[] questSyncDrops;
+            lock (_questDropsLock)
+                questSyncDrops = _questSyncRequiredDrops.Count > 0 ? _questSyncRequiredDrops.ToArray() : Array.Empty<string>();
+
+            bool hasQuestSyncDrops = cfg.LootQuest.QuestSync && questSyncDrops.Length > 0;
+
             _bot.Options.AcceptAllDrops = acceptAll;
             _bot.Options.AcceptACDrops = acceptAc;
 
-            if (useWhitelist && !acceptAll)
+            if ((useWhitelist || hasQuestSyncDrops) && !acceptAll)
             {
                 _bot.Drops.Clear();
-                _bot.Drops.Add(whitelist);
-                _bot.Drops.RejectElse = !acceptAc;
+                if (useWhitelist)
+                    _bot.Drops.Add(whitelist);
+                if (hasQuestSyncDrops)
+                    _bot.Drops.Add(questSyncDrops);
+                _bot.Drops.RejectElse = useWhitelist && !acceptAc;
             }
             else
             {
                 _bot.Drops.RejectElse = false;
             }
 
-            if (acceptAll || acceptAc || useWhitelist)
+            if (acceptAll || acceptAc || useWhitelist || hasQuestSyncDrops)
             {
                 _dropsManagedByAssist = true;
                 if (!_bot.Drops.Enabled)
@@ -1157,6 +1211,83 @@ public sealed class SkadiAssistEngine : IDisposable
         }
         catch { }
         return string.Empty;
+    }
+
+    private void RegisterQuestSyncRequiredDrops(int questId)
+    {
+        try
+        {
+            var quest = _bot.Quests.Tree?.FirstOrDefault(q => q.ID == questId);
+            if (quest?.Requirements is null || quest.Requirements.Count == 0)
+                return;
+
+            var added = new List<string>();
+            lock (_questDropsLock)
+            {
+                foreach (var req in quest.Requirements)
+                {
+                    if (req is null || req.Temp || string.IsNullOrWhiteSpace(req.Name))
+                        continue;
+                    if (_questSyncRequiredDrops.Add(req.Name.Trim()))
+                        added.Add(req.Name.Trim());
+                }
+            }
+
+            if (added.Count > 0)
+            {
+                _bot.Drops.Add(added.ToArray());
+                if (!_bot.Drops.Enabled)
+                    _bot.Drops.Start();
+                _dropsManagedByAssist = true;
+            }
+        }
+        catch { }
+    }
+
+    private async Task PickupPendingQuestDropsAsync(int questId)
+    {
+        try
+        {
+            var quest = _bot.Quests.Tree?.FirstOrDefault(q => q.ID == questId);
+            if (quest?.Requirements is null || quest.Requirements.Count == 0)
+                return;
+
+            var currentDrops = _bot.Drops.CurrentDrops;
+            if (currentDrops is null || !currentDrops.Any())
+                return;
+
+            var toPick = new List<string>();
+            foreach (var req in quest.Requirements)
+            {
+                if (req is null || req.Temp || string.IsNullOrWhiteSpace(req.Name))
+                    continue;
+                if (currentDrops.Any(d => string.Equals(d, req.Name, StringComparison.OrdinalIgnoreCase)))
+                    toPick.Add(req.Name);
+            }
+
+            if (toPick.Count > 0)
+            {
+                _bot.Drops.Pickup(toPick.ToArray());
+                await Task.Delay(400).ConfigureAwait(false);
+            }
+        }
+        catch { }
+    }
+
+    private int ResolveFirstRewardItemId(int questId)
+    {
+        try
+        {
+            var quest = _bot.Quests.Tree?.FirstOrDefault(q => q.ID == questId);
+            if (quest?.Rewards is null || quest.Rewards.Count == 0)
+                return -1;
+            var first = quest.Rewards.FirstOrDefault(r => r is not null && r.ID > 0);
+            return first?.ID ?? -1;
+        }
+        catch
+        {
+            return -1;
+        }
     }
 
     public void Dispose()

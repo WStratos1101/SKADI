@@ -106,6 +106,14 @@ public sealed class SkadiUltraAssist : IDisposable
             _strategy.Reset("activated");
             StopUltraSkill();
 
+            try
+            {
+                _bot.Options.AcceptACDrops = true;
+                if (!_bot.Drops.Enabled)
+                    _bot.Drops.Start();
+            }
+            catch { }
+
             string flowName = string.IsNullOrWhiteSpace(cfg.Leader)
                 ? $"SKADI-only (room {cfg.Ultra?.RoomNumber ?? 9999})"
                 : $"Launcher+SKADI (Leader='{cfg.Leader}', LeaderClass='{cfg.LeaderClass}')";
@@ -653,6 +661,8 @@ public sealed class SkadiUltraAssist : IDisposable
                     int qid = _strategy.WeeklyQuestId;
                     if (!_bot.Quests.IsInProgress(qid))
                     {
+                        _bot.Send.Packet($"%xt%zm%getQuests%{_bot.Map.RoomID}%{qid}%");
+                        await Task.Delay(250, ct).ConfigureAwait(false);
                         _bot.Send.Packet($"%xt%zm%acceptQuest%{_bot.Map.RoomID}%{qid}%");
                         await Task.Delay(350, ct).ConfigureAwait(false);
                         _log($"[SKADI:Ultra] Requested weekly quest {qid} ({_strategy.BossName}).");
@@ -1230,12 +1240,33 @@ public sealed class SkadiUltraAssist : IDisposable
         int qid = _strategy.WeeklyQuestId;
         try
         {
-            await Task.Delay(800, ct).ConfigureAwait(false);
-            if (_bot.Quests.IsInProgress(qid))
+            try
+            {
+                _bot.Options.AcceptACDrops = true;
+                if (!_bot.Drops.Enabled)
+                    _bot.Drops.Start();
+                var pending = _bot.Drops.CurrentDrops?.ToArray();
+                if (pending is { Length: > 0 })
+                    _bot.Drops.Pickup(pending);
+            }
+            catch { }
+
+            await Task.Delay(900, ct).ConfigureAwait(false);
+            if (!_bot.Quests.IsInProgress(qid))
+                return;
+
+            for (int attempt = 1; attempt <= 2 && !ct.IsCancellationRequested; attempt++)
             {
                 _bot.Send.Packet($"%xt%zm%tryQuestComplete%{_bot.Map.RoomID}%{qid}%-1%false%1%wvz%");
-                _log($"[SKADI:Ultra] Sent weekly quest turn-in for {qid} ({_strategy.BossName}).");
+                await Task.Delay(700, ct).ConfigureAwait(false);
+                if (!_bot.Quests.IsInProgress(qid))
+                {
+                    _log($"[SKADI:Ultra] Weekly quest {qid} ({_strategy.BossName}) completed!");
+                    return;
+                }
             }
+
+            _log($"[SKADI:Ultra] Weekly quest {qid} ({_strategy.BossName}) still in progress after turn-in attempt (check drops/daily lock).");
         }
         catch (Exception ex)
         {

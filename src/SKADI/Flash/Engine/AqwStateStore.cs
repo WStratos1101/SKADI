@@ -842,7 +842,7 @@ internal sealed class AqwStateStore
                     allMet = false;
             }
 
-            if (touchesQuest && (!onlyIfUnmet || !allMet))
+            if (touchesQuest && (!onlyIfUnmet ? allMet : !allMet))
             {
                 QuestRejectCounts.Remove(qid);
                 QuestDesyncCooldownUntil.Remove(qid);
