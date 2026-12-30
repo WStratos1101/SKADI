@@ -65,6 +65,8 @@ public sealed class SkadiUltraAssist : IDisposable
     private DateTimeOffset _lastForceSkillUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastStatusLogUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _enterReadySinceUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _completedEnteredUtc = DateTimeOffset.MinValue;
+    private bool _loggedAllSquadDone;
     private UltraMoveTarget _lastMoveTarget = UltraMoveTarget.None;
     private volatile int _pendingForceSkill;
     private volatile int _pendingForceWaitMs;
@@ -246,6 +248,69 @@ public sealed class SkadiUltraAssist : IDisposable
         }
         catch { }
 
+        if (_strategy.RequiresCounterPause && ctObj["a"] is JArray counterAuraEntries)
+        {
+            foreach (JObject entry in counterAuraEntries.OfType<JObject>())
+            {
+                string? cmd = entry["cmd"]?.Value<string>();
+                if (!string.Equals(cmd, "aura+", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(cmd, "aura-", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                bool isCounterAura = false;
+                double auraDurSec = 6.0;
+                if (entry["auras"] is JArray auraList)
+                {
+                    foreach (JObject a in auraList.OfType<JObject>())
+                    {
+                        string? nam = a["nam"]?.Value<string>();
+                        if (!string.IsNullOrWhiteSpace(nam) &&
+                            nam.Contains("Counter Attack", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isCounterAura = true;
+                            if (a["dur"] is JToken durTok && double.TryParse(durTok.ToString(), out double parsedDur) && parsedDur > 0.5 && parsedDur < 30.0)
+                                auraDurSec = parsedDur;
+                            break;
+                        }
+                    }
+                }
+                else if (entry["aura"] is JObject singleAura)
+                {
+                    string? nam = singleAura["nam"]?.Value<string>();
+                    if (!string.IsNullOrWhiteSpace(nam) &&
+                        nam.Contains("Counter Attack", StringComparison.OrdinalIgnoreCase))
+                    {
+                        isCounterAura = true;
+                        if (singleAura["dur"] is JToken durTok && double.TryParse(durTok.ToString(), out double parsedDur) && parsedDur > 0.5 && parsedDur < 30.0)
+                            auraDurSec = parsedDur;
+                    }
+                }
+
+                if (!isCounterAura)
+                    continue;
+
+                if (string.Equals(cmd, "aura+", StringComparison.OrdinalIgnoreCase))
+                {
+                    _ultraCounterActive = true;
+                    DateTimeOffset until = DateTimeOffset.UtcNow.AddSeconds(auraDurSec + 0.6);
+                    if (until > _ultraCounterUntilUtc)
+                        _ultraCounterUntilUtc = until;
+                    PauseUltraSkill();
+                    try
+                    {
+                        _bot.Combat.StopAttacking = true;
+                        _bot.Combat.CancelAutoAttack();
+                        _bot.Combat.CancelTarget();
+                    }
+                    catch { }
+                }
+                else
+                {
+                    _ultraCounterUntilUtc = DateTimeOffset.UtcNow.AddMilliseconds(250);
+                }
+            }
+        }
+
         UltraActionDecision decision = _strategy.ProcessCtPacket(ctObj, role, equippedClass);
         if (string.IsNullOrEmpty(decision.EventLabel))
             return;
@@ -253,7 +318,7 @@ public sealed class SkadiUltraAssist : IDisposable
         if (string.Equals(decision.EventLabel, "COUNTER_PREPARE", StringComparison.OrdinalIgnoreCase))
         {
             _ultraCounterActive = true;
-            _ultraCounterUntilUtc = DateTimeOffset.UtcNow.AddSeconds(4.5);
+            _ultraCounterUntilUtc = DateTimeOffset.UtcNow.AddSeconds(7.5);
             PauseUltraSkill();
             try
             {
@@ -262,7 +327,7 @@ public sealed class SkadiUltraAssist : IDisposable
                 _bot.Combat.CancelTarget();
             }
             catch { }
-            _log($"[SKADI:Ultra] {_strategy.BossName} preparing Counter Attack -> pausing skills & attacks.");
+            _log($"[SKADI:Ultra] {_strategy.BossName} preparing Counter Attack -> pausing skills & attacks (7.5s / until aura clears).");
             return;
         }
 
@@ -432,15 +497,46 @@ public sealed class SkadiUltraAssist : IDisposable
                 string curMap = _bot.Map.Name ?? string.Empty;
                 if (string.Equals(curMap, _strategy.MapName, StringComparison.OrdinalIgnoreCase))
                 {
-                    Monster? boss = FindBossInCell();
-                    bool bossAliveAgain = boss is not null && boss.Alive && boss.HP > 0;
-                    bool leaderBackInBoss = hasLeader && string.Equals(leaderCell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase);
-                    if (bossAliveAgain || (leaderBackInBoss && !string.Equals(_bot.Player.Cell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase)))
+                    if (string.Equals(_bot.Player.Cell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase))
                     {
-                        _strategy.Reset("next-pull");
-                        _phase = UltraPhase.JoinWaitEnter;
-                        _log("[SKADI:Ultra] New pull detected — re-arming Ultra strategy...");
+                        try { _bot.Map.Jump(_strategy.EnterCell, "Spawn", autoCorrect: false); } catch { }
+                        await Task.Delay(350, ct).ConfigureAwait(false);
                         return;
+                    }
+
+                    bool leaderBackInBoss = hasLeader && string.Equals(leaderCell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase);
+                    if (leaderBackInBoss)
+                    {
+                        _strategy.Reset("next-pull-leader");
+                        _loggedAllSquadDone = false;
+                        _phase = UltraPhase.JoinWaitEnter;
+                        _log("[SKADI:Ultra] Leader entered Boss for next pull - re-arming Ultra strategy...");
+                        return;
+                    }
+
+                    if (!hasLeader)
+                    {
+                        bool myQuestPending = cfg.Ultra?.AutoAcceptQuest != false &&
+                                              _strategy.WeeklyQuestId > 0 &&
+                                              _bot.Quests.IsInProgress(_strategy.WeeklyQuestId);
+                        PublishQuestCompletionStatus(_activeRoomKey, done: !myQuestPending);
+
+                        if (myQuestPending || HasAnySquadMemberPendingQuest(_activeRoomKey))
+                        {
+                            if ((DateTimeOffset.UtcNow - _completedEnteredUtc).TotalSeconds >= 18.0)
+                            {
+                                _strategy.Reset("next-pull-pending-quest");
+                                _loggedAllSquadDone = false;
+                                _phase = UltraPhase.JoinWaitEnter;
+                                _log($"[SKADI:Ultra] Squad member still needs quest #{_strategy.WeeklyQuestId} - regrouping in Enter for next pull...");
+                                return;
+                            }
+                        }
+                        else if (!_loggedAllSquadDone)
+                        {
+                            _loggedAllSquadDone = true;
+                            _log($"[SKADI:Ultra] All squad members completed quest #{_strategy.WeeklyQuestId} ({_strategy.BossName}) - parked safely in Enter.");
+                        }
                     }
                 }
                 await Task.Delay(1000, ct).ConfigureAwait(false);
@@ -804,19 +900,33 @@ public sealed class SkadiUltraAssist : IDisposable
                 _enterReadySinceUtc = DateTimeOffset.MinValue;
                 _activeRoomKey = targetFullMap;
                 PublishRoleIdentity(targetFullMap, _activeRole);
+                bool pendingNow = cfg.Ultra?.AutoAcceptQuest != false &&
+                                  _strategy.WeeklyQuestId > 0 &&
+                                  _bot.Quests.IsInProgress(_strategy.WeeklyQuestId);
+                PublishQuestCompletionStatus(targetFullMap, done: !pendingNow);
                 _strategy.Reset("enter-boss-fresh");
                 PublishSharedCounter(0, 0);
-                _log($"[SKADI:Ultra] Squad ready in Enter ({aliveInEnter}/{expected}) — jumping into {_strategy.BossCell}!");
+                CastPreEntrySelfBuffs(_activeRole);
+                if (_activeRole == SkadiUltraRole.DPS)
+                {
+                    _log($"[SKADI:Ultra] Squad ready in Enter ({aliveInEnter}/{expected}) - DPS staggering 1.2s for support opening buffs...");
+                    await Task.Delay(1200, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    _log($"[SKADI:Ultra] Squad ready in Enter ({aliveInEnter}/{expected}) - jumping into {_strategy.BossCell}!");
+                }
             }
             else if (aliveInBoss >= 1 && (totalAlive >= expected || TryReadSharedCounter(targetFullMap).Counter > 0))
             {
                 _enterReadySinceUtc = DateTimeOffset.MinValue;
                 _activeRoomKey = targetFullMap;
                 PublishRoleIdentity(targetFullMap, _activeRole);
+                CastPreEntrySelfBuffs(_activeRole);
                 var shared = TryReadSharedCounter(targetFullMap);
                 if (shared.Counter > 0 && (shared.Counter != _strategy.CurrentCounter || shared.TauntTurn != _strategy.CurrentTauntTurn))
                     _strategy.SyncCounter(shared.Counter, shared.TauntTurn);
-                _log($"[SKADI:Ultra] Squad entering {_strategy.BossCell} ({aliveInBoss} in Boss, {totalAlive}/{expected} alive, counter={_strategy.CurrentCounter}) — following in!");
+                _log($"[SKADI:Ultra] Squad entering {_strategy.BossCell} ({aliveInBoss} in Boss, {totalAlive}/{expected} alive, counter={_strategy.CurrentCounter}) - following in!");
             }
             else
             {
@@ -833,6 +943,9 @@ public sealed class SkadiUltraAssist : IDisposable
 
         _bossEngaged = false;
         _initialBuffCast = false;
+        _ultraCounterActive = false;
+        _ultraCounterUntilUtc = DateTimeOffset.MinValue;
+        try { _bot.Combat.StopAttacking = false; } catch { }
         _pendingForceSkill = 0;
         _pendingForceWaitMs = 0;
         _lastMoveTarget = UltraMoveTarget.None;
@@ -915,6 +1028,9 @@ public sealed class SkadiUltraAssist : IDisposable
                 StopUltraSkill();
                 _bossEngaged = false;
                 _loggedDeathInBoss = false;
+                _ultraCounterActive = false;
+                _ultraCounterUntilUtc = DateTimeOffset.MinValue;
+                try { _bot.Combat.StopAttacking = false; } catch { }
                 _phase = UltraPhase.JoinWaitEnter;
                 try { _bot.Map.Jump(_strategy.EnterCell, "Spawn", autoCorrect: false); } catch { }
                 _log("[SKADI:Ultra] Boss wiped to 100% HP — jumping to Enter to regroup 4/4...");
@@ -951,12 +1067,42 @@ public sealed class SkadiUltraAssist : IDisposable
             _strategy.Reset("boss-defeated");
             _log($"[SKADI:Ultra] {_strategy.BossName} defeated!");
             await TryCompleteWeeklyQuestAsync(cfg, ct).ConfigureAwait(false);
+            bool stillPending = cfg.Ultra?.AutoAcceptQuest != false &&
+                                _strategy.WeeklyQuestId > 0 &&
+                                _bot.Quests.IsInProgress(_strategy.WeeklyQuestId);
+            PublishQuestCompletionStatus(_activeRoomKey, done: !stillPending);
+            try { _bot.Map.Jump(_strategy.EnterCell, "Spawn", autoCorrect: false); } catch { }
+            _completedEnteredUtc = DateTimeOffset.UtcNow;
+            _loggedAllSquadDone = false;
             _phase = UltraPhase.Completed;
             return;
         }
 
+        if (!_bossEngaged && (boss is null || !boss.Alive || bossHp <= 0))
+        {
+            int aliveInBoss = _bot.Map.Players?.Count(p =>
+                string.Equals(p.Cell, _strategy.BossCell, StringComparison.OrdinalIgnoreCase) &&
+                (p.MaxHP <= 0 || p.HP > 0)) ?? 0;
+            if (aliveInBoss <= 1)
+            {
+                StopUltraSkill();
+                _strategy.Reset("rejoined-dead-boss");
+                try { _bot.Map.Jump(_strategy.EnterCell, "Spawn", autoCorrect: false); } catch { }
+                _phase = UltraPhase.JoinWaitEnter;
+                await Task.Delay(400, ct).ConfigureAwait(false);
+                return;
+            }
+        }
+
         if (boss is not null && boss.Alive && bossHp > 0)
             _bossEngaged = true;
+
+        Monster? target = FindPriorityTargetOrBoss(boss);
+        if (target is not null && target.Alive && target.HP > 0 &&
+            (!_bot.Player.HasTarget || _bot.Player.Target?.MapID != target.MapID))
+        {
+            try { _bot.Combat.Attack(target.MapID); } catch { }
+        }
 
         if (_lastMoveTarget == UltraMoveTarget.None)
         {
@@ -984,6 +1130,21 @@ public sealed class SkadiUltraAssist : IDisposable
             else
             {
                 PauseUltraSkill();
+                if (string.IsNullOrWhiteSpace(_strategy.SuppressHealOnAura))
+                {
+                    int safeHeal = _strategy.GetSmartHealSkillIndex(_activeRole);
+                    if (safeHeal > 0 && (DateTimeOffset.UtcNow - _lastHealUtc).TotalMilliseconds >= 650 &&
+                        IsPartyBelowHpThreshold(SmartHealThresholdPercent))
+                    {
+                        _lastHealUtc = DateTimeOffset.UtcNow;
+                        try
+                        {
+                            if (_bot.Skills.CanUseSkill(safeHeal))
+                                _bot.Skills.UseSkill(safeHeal);
+                        }
+                        catch { }
+                    }
+                }
                 await Task.Delay(180, ct).ConfigureAwait(false);
                 return;
             }
@@ -1011,9 +1172,10 @@ public sealed class SkadiUltraAssist : IDisposable
         }
 
         int healSkill = _strategy.GetSmartHealSkillIndex(_activeRole);
+        int baseHealThreshold = _activeRole == SkadiUltraRole.LOO ? 80 : (_activeRole == SkadiUltraRole.AP ? 70 : SmartHealThresholdPercent);
         int effectiveHealThreshold = _strategy.ShouldHoldNonEmergencyHeal(_activeRole, bossHp, bossMaxHp)
             ? 45
-            : SmartHealThresholdPercent;
+            : baseHealThreshold;
         if (!healSuppressed && healSkill > 0 && _pendingForceSkill == 0 && (DateTimeOffset.UtcNow - _lastHealUtc).TotalMilliseconds >= 450)
         {
             if (IsPartyBelowHpThreshold(effectiveHealThreshold))
@@ -1028,7 +1190,6 @@ public sealed class SkadiUltraAssist : IDisposable
             }
         }
 
-        Monster? target = FindPriorityTargetOrBoss(boss);
         if (target is not null && target.Alive && target.HP > 0)
         {
             EnsureUltraSkillRunning(cfg);
@@ -1106,6 +1267,24 @@ public sealed class SkadiUltraAssist : IDisposable
         }
     }
 
+    private void CastPreEntrySelfBuffs(SkadiUltraRole role)
+    {
+        bool noHealBoss = !string.IsNullOrWhiteSpace(_strategy.SuppressHealOnAura);
+        try
+        {
+            if (role == SkadiUltraRole.LOO)
+            {
+                if (_bot.Skills.CanUseSkill(3)) _bot.Skills.UseSkill(3);
+            }
+            else if (role == SkadiUltraRole.LR)
+            {
+                if (!noHealBoss && _bot.Skills.CanUseSkill(3)) _bot.Skills.UseSkill(3);
+                if (_bot.Skills.CanUseSkill(4)) _bot.Skills.UseSkill(4);
+            }
+        }
+        catch { }
+    }
+
     private void CastInitialRoleBuffs(SkadiUltraRole role)
     {
         bool noHealBoss = !string.IsNullOrWhiteSpace(_strategy.SuppressHealOnAura);
@@ -1113,13 +1292,13 @@ public sealed class SkadiUltraAssist : IDisposable
         {
             if (role == SkadiUltraRole.LOO)
             {
-                if (!noHealBoss && _bot.Skills.CanUseSkill(2)) _bot.Skills.UseSkill(2);
                 if (_bot.Skills.CanUseSkill(3)) _bot.Skills.UseSkill(3);
+                if (_bot.Skills.CanUseSkill(4)) _bot.Skills.UseSkill(4);
             }
             else if (role == SkadiUltraRole.AP)
             {
-                if (!noHealBoss && _bot.Skills.CanUseSkill(2)) _bot.Skills.UseSkill(2);
                 if (_bot.Skills.CanUseSkill(3)) _bot.Skills.UseSkill(3);
+                if (_bot.Skills.CanUseSkill(1)) _bot.Skills.UseSkill(1);
             }
             else if (role == SkadiUltraRole.LR)
             {
@@ -1146,7 +1325,7 @@ public sealed class SkadiUltraAssist : IDisposable
         return role switch
         {
             SkadiUltraRole.LR => boss == SkadiUltraBoss.UltraSpeaker ? "2 | 3 | 4" : "1 | 2 | 3 | 4",
-            SkadiUltraRole.AP => "3 | 2 | 1",
+            SkadiUltraRole.AP => "3 | 1 | 2",
             SkadiUltraRole.LOO => "1 | 2 | 3 | 4",
             _ => "1 | 2 | 3 | 4"
         };
@@ -1199,6 +1378,7 @@ public sealed class SkadiUltraAssist : IDisposable
             _activeSkillKey = key;
             _skillStarted = true;
             _skillPaused = false;
+            try { _bot.Skills.Resume(); } catch { }
         }
         catch { }
     }
@@ -1225,6 +1405,7 @@ public sealed class SkadiUltraAssist : IDisposable
     {
         if (_skillStarted)
         {
+            try { _bot.Skills.Resume(); } catch { }
             try { _bot.Skills.Stop(); } catch { }
             _skillStarted = false;
             _skillPaused = false;
@@ -1448,6 +1629,67 @@ public sealed class SkadiUltraAssist : IDisposable
             ? "default"
             : new string(roomKey.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
         return Path.Combine(Path.GetTempPath(), $"macskua_skadi_ultra_role_{safe}_{roleTag.ToLowerInvariant()}.txt");
+    }
+
+    internal static string GetQuestStatusFilePath(string roomKey, string username)
+    {
+        string safeRoom = string.IsNullOrWhiteSpace(roomKey)
+            ? "default"
+            : new string(roomKey.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
+        string safeUser = string.IsNullOrWhiteSpace(username)
+            ? "unknown"
+            : new string(username.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+        return Path.Combine(Path.GetTempPath(), $"macskua_skadi_ultra_qstat_{safeRoom}_{safeUser}.txt");
+    }
+
+    internal static void PublishQuestCompletionStatusStatic(string roomKey, string username, bool done)
+    {
+        if (string.IsNullOrWhiteSpace(roomKey) || string.IsNullOrWhiteSpace(username))
+            return;
+        try
+        {
+            string path = GetQuestStatusFilePath(roomKey, username);
+            string tmp = $"{path}.{Environment.ProcessId}.tmp";
+            long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            File.WriteAllText(tmp, $"{(done ? "DONE" : "PENDING")}|{nowMs}");
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch { }
+    }
+
+    private void PublishQuestCompletionStatus(string roomKey, bool done)
+    {
+        PublishQuestCompletionStatusStatic(roomKey, _bot.Player.Username ?? string.Empty, done);
+    }
+
+    internal static bool HasAnySquadMemberPendingQuest(string roomKey)
+    {
+        if (string.IsNullOrWhiteSpace(roomKey))
+            return false;
+        try
+        {
+            string safeRoom = new string(roomKey.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
+            string prefix = $"macskua_skadi_ultra_qstat_{safeRoom}_";
+            long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            foreach (string file in Directory.EnumerateFiles(Path.GetTempPath(), $"{prefix}*.txt"))
+            {
+                try
+                {
+                    string[] parts = File.ReadAllText(file).Trim().Split('|');
+                    if (parts.Length < 2)
+                        continue;
+                    if (!long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long tsMs))
+                        continue;
+                    if (Math.Abs(nowMs - tsMs) > 600_000) // ignore stale entries > 10 min
+                        continue;
+                    if (string.Equals(parts[0], "PENDING", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return false;
     }
 
     private void PublishRoleIdentity(string roomKey, SkadiUltraRole role)

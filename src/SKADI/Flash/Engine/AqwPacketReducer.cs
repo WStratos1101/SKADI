@@ -1035,8 +1035,8 @@ internal sealed class AqwPacketReducer
                     int nextStk = (a["stk"] is JToken decStkTok && decStkTok.Type is JTokenType.Integer or JTokenType.Float)
                         ? (int)Math.Round(decStkTok.Value<double>())
                         : (AqwStateStore.GetAuraStackCount(cur) - 1);
-                    float curVal = cur["val"]?.Value<float>() ?? 1f;
-                    float decVal = a["val"]?.Value<float>() ?? 1f;
+                    float curVal = TryGetFloat(cur["val"], 1f);
+                    float decVal = TryGetFloat(a["val"], 1f);
                     if (decVal <= 0f) decVal = 1f;
                     float nextVal = curVal - decVal;
                     if (nextStk <= 0)
@@ -1074,16 +1074,19 @@ internal sealed class AqwPacketReducer
             else if (aCmd == "aura++")
             {
                 clone["_stk"] = hasPrev ? (AqwStateStore.GetAuraStackCount(prev!) + 1) : 1;
-                float addVal = clone["val"]?.Value<float>() ?? 1f;
-                if (addVal <= 0f) addVal = 1f;
-                if (hasPrev)
+                if (IsNumericToken(clone["val"]))
                 {
-                    float prevVal = prev!["val"]?.Value<float>() ?? 1f;
-                    clone["val"] = prevVal + addVal;
-                }
-                else
-                {
-                    clone["val"] = addVal;
+                    float addVal = TryGetFloat(clone["val"], 1f);
+                    if (addVal <= 0f) addVal = 1f;
+                    if (hasPrev && IsNumericToken(prev!["val"]))
+                    {
+                        float prevVal = TryGetFloat(prev!["val"], 1f);
+                        clone["val"] = prevVal + addVal;
+                    }
+                    else
+                    {
+                        clone["val"] = addVal;
+                    }
                 }
             }
             else if (a["isNew"]?.Value<bool>() == false && hasPrev)
@@ -1097,6 +1100,22 @@ internal sealed class AqwPacketReducer
 
             dict[nam] = clone;
         }
+    }
+
+    private static bool IsNumericToken(JToken? tok) =>
+        tok is not null && (tok.Type is JTokenType.Integer or JTokenType.Float ||
+            (tok.Type == JTokenType.String && float.TryParse(tok.Value<string>(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)));
+
+    private static float TryGetFloat(JToken? tok, float fallback)
+    {
+        if (tok is null)
+            return fallback;
+        if (tok.Type is JTokenType.Integer or JTokenType.Float)
+            return tok.Value<float>();
+        if (tok.Type == JTokenType.String &&
+            float.TryParse(tok.Value<string>(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsed))
+            return parsed;
+        return fallback;
     }
 
     private void ParseAuraSnapshot(JObject o)
@@ -1997,6 +2016,33 @@ internal sealed class AqwPacketReducer
 
         if (o["bSuccess"]?.Value<int>() == 0 || o["bitSuccess"]?.Value<int>() == 0)
         {
+            string msg = o["msg"]?.Value<string>()
+                ?? o["strMessage"]?.Value<string>()
+                ?? o["sMsg"]?.Value<string>()
+                ?? string.Empty;
+
+            bool isPermanentLock =
+                msg.Contains("Missing Badge", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("already completed", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("one time", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("daily", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("weekly", StringComparison.OrdinalIgnoreCase);
+
+            if (isPermanentLock && qid > 0)
+            {
+                lock (_state.SyncRoot)
+                {
+                    _state.PendingQuestTurnIns.Remove(qid);
+                    _state.QuestRejectCounts.Remove(qid);
+                    _state.QuestBackoffTier.Remove(qid);
+                    _state.QuestDesyncCooldownUntil.Remove(qid);
+                    if (_state.QuestTree.TryGetValue(qid, out JObject? lockedQ))
+                        lockedQ["status"] = null;
+                }
+                effects.Add(new ReducerEffect(ReducerEffectKind.EmitLog, $"[Quest] ccqr #{qid} locked ({msg}) - cleared active status."));
+                return;
+            }
+
             int rejectCount = 0;
             int attemptedTurnIns = 1;
             int cooldownSec = 8;
@@ -2052,11 +2098,6 @@ internal sealed class AqwPacketReducer
                     }
                 }
             }
-
-            string msg = o["msg"]?.Value<string>()
-                ?? o["strMessage"]?.Value<string>()
-                ?? o["sMsg"]?.Value<string>()
-                ?? string.Empty;
 
             if (rejectCount >= 2)
                 effects.Add(new ReducerEffect(ReducerEffectKind.EmitLog, $"[QuestDesync] Quest #{qid} turn-in (x{attemptedTurnIns}) rejected x{rejectCount} ({(string.IsNullOrWhiteSpace(msg) ? "desync" : msg)}) - {cooldownSec}s cooldown & inventory resync."));

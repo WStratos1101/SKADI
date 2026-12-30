@@ -1108,6 +1108,7 @@ public sealed class SkadiAssistEngine : IDisposable
     {
         if (_skillStartedByAssist)
         {
+            try { _bot.Skills.Resume(); } catch { }
             try { _bot.Skills.Stop(); } catch { }
             _skillStartedByAssist = false;
             _skillPausedByAssist = false;

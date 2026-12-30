@@ -2,9 +2,9 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-    <Version>2.8.1</Version>
-    <AssemblyVersion>2.8.1</AssemblyVersion>
-    <FileVersion>2.8.1</FileVersion>
+    <Version>2.8.2</Version>
+    <AssemblyVersion>2.8.2</AssemblyVersion>
+    <FileVersion>2.8.2</FileVersion>
     <Authors>Wstratos; Nguyen Gia Bao</Authors>
     <Company>Wstratos &amp; Nguyen Gia Bao</Company>
     <Product>SKADI Assistant (MacSkua x SKADI Assistant)</Product>
