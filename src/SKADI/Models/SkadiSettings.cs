@@ -35,7 +35,17 @@ public enum SkadiAssistPreset
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SkadiUltraBoss
 {
-    UltraSpeaker
+    UltraSpeaker,
+    UltraEzrajal,
+    UltraWarden,
+    UltraEngineer,
+    UltraTyndarius,
+    UltraDrago,
+    UltraNulgath,
+    UltraDage,
+    UltraDarkon,
+    ChampionDrakath,
+    UltraGramiel
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -90,6 +100,8 @@ public sealed class SkadiMaidSettings
     public int SmartHealThresholdPercent { get; set; } = 65;
     public bool LeaderChatCommands { get; set; } = true;
     public bool AutoClassFromCbo { get; set; } = false;
+    public bool AutoSelectBestClass { get; set; } = false;
+    public bool AutoEquipBoostGear { get; set; } = false;
 }
 
 public sealed class SkadiLootQuestSettings

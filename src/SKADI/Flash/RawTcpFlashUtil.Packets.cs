@@ -481,6 +481,7 @@ public sealed partial class RawTcpFlashUtil
                     _factions.Add(clone);
                 }
             }
+            RecomputeQuestStatusesLocked();
         }
     }
 
@@ -1391,9 +1392,11 @@ public sealed partial class RawTcpFlashUtil
                 if (prop.Value is not JObject it) continue;
                 int id = it["ItemID"]?.Value<int>() ?? (int.TryParse(prop.Name, out int pId) ? pId : 0);
                 if (id > 0)
+                {
                     if (_knownDropItems.Count >= 256 && !_knownDropItems.ContainsKey(id))
                         _knownDropItems.Clear();
                     _knownDropItems[id] = (JObject)it.DeepClone();
+                }
             }
         }
     }
@@ -1454,6 +1457,8 @@ public sealed partial class RawTcpFlashUtil
                 }
             }
 
+            _questRejectCounts.Clear();
+            _questDesyncCooldownUntil.Clear();
             RecomputeQuestStatusesLocked();
         }
     }
@@ -1733,6 +1738,17 @@ public sealed partial class RawTcpFlashUtil
                 continue;
             }
 
+            int qid = q["QuestID"]?.Value<int>() ?? 0;
+            if (qid > 0 && _questDesyncCooldownUntil.TryGetValue(qid, out DateTimeOffset cooldownUntil))
+            {
+                if (UtcNowProvider() < cooldownUntil)
+                {
+                    q["status"] = "p";
+                    continue;
+                }
+                _questDesyncCooldownUntil.Remove(qid);
+            }
+
             if (q["turnin"] is not JArray turnins)
             {
                 q["status"] = "p";
@@ -1788,19 +1804,38 @@ public sealed partial class RawTcpFlashUtil
         int qid = o["QuestID"]?.Value<int>() ?? 0;
         if (o["bSuccess"]?.Value<int>() == 0 || o["bitSuccess"]?.Value<int>() == 0)
         {
+            int rejectCount = 0;
             if (qid > 0)
             {
                 lock (_stateLock)
+                {
                     _pendingQuestTurnIns.Remove(qid);
+                    rejectCount = _questRejectCounts.TryGetValue(qid, out int prev) ? prev + 1 : 1;
+                    _questRejectCounts[qid] = rejectCount;
+                    if (rejectCount >= 2)
+                    {
+                        _questDesyncCooldownUntil[qid] = UtcNowProvider().AddSeconds(8);
+                        _questRejectCounts[qid] = 0;
+                        if (_questTree.TryGetValue(qid, out JObject? qObj))
+                            qObj["status"] = "p";
+                    }
+                }
             }
             string msg = o["sMsg"]?.Value<string>() ?? string.Empty;
-            if (!string.IsNullOrWhiteSpace(msg))
+            if (rejectCount >= 2)
+                EmitLog($"[QuestDesync] Quest #{qid} turn-in rejected x{rejectCount} ({(string.IsNullOrWhiteSpace(msg) ? "desync" : msg)}) - 8s cooldown & inventory resync.");
+            else if (!string.IsNullOrWhiteSpace(msg))
                 EmitLog($"[Quest] ccqr rejected: {msg}");
             RequestInventoryResyncIfNeeded("ccqr rejected");
             return;
         }
         lock (_stateLock)
         {
+            if (qid > 0)
+            {
+                _questRejectCounts.Remove(qid);
+                _questDesyncCooldownUntil.Remove(qid);
+            }
             int turnIns = _pendingQuestTurnIns.Remove(qid, out int pendingCount) ? Math.Max(1, pendingCount) : 1;
             if (qid > 0 && _questTree.TryGetValue(qid, out JObject? q))
             {

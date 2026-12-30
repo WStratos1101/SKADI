@@ -59,6 +59,8 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
     private int _bankLoadInFlight;
     private readonly List<(int ItemId, int Qty)> _pendingCraftInputs = new();
     private readonly Dictionary<int, int> _pendingQuestTurnIns = new();
+    private readonly Dictionary<int, int> _questRejectCounts = new();
+    private readonly Dictionary<int, DateTimeOffset> _questDesyncCooldownUntil = new();
 
     private volatile bool _isInitialized;
     private volatile bool _isConnected;
@@ -615,6 +617,8 @@ public sealed partial class RawTcpFlashUtil : ISkadiRawTcpFlash
         _lnkPaths.Clear();
         _pendingCraftInputs.Clear();
         _pendingQuestTurnIns.Clear();
+        _questRejectCounts.Clear();
+        _questDesyncCooldownUntil.Clear();
         _mapCells.Clear();
         _mapCells.Add("Enter");
         _shopInfo = null;

@@ -46,6 +46,7 @@ public sealed class SkadiAssistEngine : IDisposable
     private DateTimeOffset _lastDropSyncUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastHealUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastClassEquipAttemptUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastBoostGearCheckUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _leaderMissingSinceUtc = DateTimeOffset.MinValue;
     private bool _skillStartedByAssist;
     private bool _skillPausedByAssist;
@@ -935,6 +936,24 @@ public sealed class SkadiAssistEngine : IDisposable
         if (string.IsNullOrWhiteSpace(desiredClass) && cfg.Maid.AutoClassFromCbo)
         {
             desiredClass = TryReadCboClass("SoloClass");
+        }
+
+        if (string.IsNullOrWhiteSpace(desiredClass) && cfg.Maid.AutoSelectBestClass && !_bot.Player.InCombat)
+        {
+            bool bossInCell = false;
+            try
+            {
+                bossInCell = _bot.Monsters.CurrentMonsters?.Any(m => m.Alive && m.MaxHP >= SkadiLoadoutHelper.BossMaxHpThreshold) == true;
+            }
+            catch { }
+            desiredClass = SkadiLoadoutHelper.ResolveBestOwnedClass(_bot, bossInCell) ?? string.Empty;
+        }
+
+        if (cfg.Maid.AutoEquipBoostGear && !_bot.Player.InCombat &&
+            (DateTimeOffset.UtcNow - _lastBoostGearCheckUtc).TotalSeconds >= 60.0)
+        {
+            _lastBoostGearCheckUtc = DateTimeOffset.UtcNow;
+            SkadiLoadoutHelper.TryEquipBestBoostGear(_bot, _log);
         }
 
         string currentClassName = _bot.Flash.GetGameObject<string>("world.myAvatar.objData.strClassName")

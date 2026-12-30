@@ -517,6 +517,8 @@ public partial class RawTcpRunnerWindow : Window
         HealThresholdText.Text = $"{hp}%";
         LeaderChatCheck.IsChecked = _settings.Maid.LeaderChatCommands;
         AutoClassCboCheck.IsChecked = _settings.Maid.AutoClassFromCbo;
+        AutoBestClassCheck.IsChecked = _settings.Maid.AutoSelectBestClass;
+        AutoBoostGearCheck.IsChecked = _settings.Maid.AutoEquipBoostGear;
 
         QuestSyncCheck.IsChecked = _settings.LootQuest.QuestSync;
         AcceptACDropsCheck.IsChecked = _settings.LootQuest.AcceptACDrops;
@@ -553,6 +555,8 @@ public partial class RawTcpRunnerWindow : Window
         _settings.Maid.SmartHealThresholdPercent = Math.Clamp((int)Math.Round(HealThresholdSlider.Value), 15, 95);
         _settings.Maid.LeaderChatCommands = LeaderChatCheck.IsChecked == true;
         _settings.Maid.AutoClassFromCbo = AutoClassCboCheck.IsChecked == true;
+        _settings.Maid.AutoSelectBestClass = AutoBestClassCheck.IsChecked == true;
+        _settings.Maid.AutoEquipBoostGear = AutoBoostGearCheck.IsChecked == true;
 
         _settings.LootQuest.QuestSync = QuestSyncCheck.IsChecked == true;
         _settings.LootQuest.AcceptACDrops = AcceptACDropsCheck.IsChecked == true;

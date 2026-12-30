@@ -343,7 +343,7 @@
             <Border BorderBrush="#1A1D24" BorderThickness="0,1,0,0" Padding="0,8,0,0">
               <StackPanel Spacing="6">
                 <TextBlock Text="FOLLOW &amp; COMBAT" Classes="sec-label" />
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="2" ColumnSpacing="4">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="2" ColumnSpacing="4">
                   <CheckBox Grid.Row="0" Grid.Column="0" x:Name="CopyWalkCheck" Classes="compact" Content="Copy Walk" IsCheckedChanged="InlineSetting_Changed" />
                   <CheckBox Grid.Row="0" Grid.Column="1" x:Name="AntiCounterCheck" Classes="compact" Content="Anti-Cnt" IsCheckedChanged="InlineSetting_Changed" />
 
@@ -355,6 +355,9 @@
 
                   <CheckBox Grid.Row="3" Grid.Column="0" x:Name="AutoReloginCheck" Classes="compact" Content="Relogin" IsCheckedChanged="InlineSetting_Changed" />
                   <CheckBox Grid.Row="3" Grid.Column="1" x:Name="AutoClassCboCheck" Classes="compact" Content="CBO Class" IsCheckedChanged="InlineSetting_Changed" />
+
+                  <CheckBox Grid.Row="4" Grid.Column="0" x:Name="AutoBestClassCheck" Classes="compact" Content="Auto Class" ToolTip.Tip="Auto-pick best owned Farm/Solo class in Assist mode" IsCheckedChanged="InlineSetting_Changed" />
+                  <CheckBox Grid.Row="4" Grid.Column="1" x:Name="AutoBoostGearCheck" Classes="compact" Content="Boost Gear" ToolTip.Tip="Auto-equip owned boost gear in Assist mode" IsCheckedChanged="InlineSetting_Changed" />
                 </Grid>
 
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">

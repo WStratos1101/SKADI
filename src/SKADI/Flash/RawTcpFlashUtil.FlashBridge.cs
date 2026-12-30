@@ -950,9 +950,10 @@ public sealed partial class RawTcpFlashUtil
                             if (maxTurnIns != int.MaxValue)
                                 return Math.Max(0, maxTurnIns);
                         }
+                        return 1;
                     }
                 }
-                return 1;
+                return 0;
             }
 
             case "world.maximumShopBuys":

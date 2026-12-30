@@ -2,6 +2,8 @@
 #if !IS_WINDOWS
 using Newtonsoft.Json.Linq;
 using MacSkua.Skadi.Models;
+using System;
+using System.Collections.Generic;
 
 namespace MacSkua.Skadi.Services;
 
@@ -38,12 +40,19 @@ public interface IUltraBossStrategy
     int CurrentCounter { get; }
     int CurrentTauntTurn { get; }
 
+    IReadOnlyList<string> PriorityTargetNames => Array.Empty<string>();
+    bool RequiresCounterPause => false;
+    string? SuppressHealOnAura => null;
+    bool SupportsTimedTauntLoop => false;
+    int TauntIntervalSeconds => 10;
+
     bool RequiresEnrageScroll(SkadiUltraRole role);
     string GetCanonicalClassName(SkadiUltraRole role, string? customClassOverride = null);
     int GetSmartHealSkillIndex(SkadiUltraRole role);
 
     UltraActionDecision ProcessCtPacket(JObject ctObj, SkadiUltraRole role, string? equippedClassName = null);
     UltraActionDecision EvaluateStateReset(bool playerAlive, string currentCell, int bossHp, int bossMaxHp);
+    bool ShouldTauntOnTick(SkadiUltraRole role, int bossHp, int bossMaxHp, DateTimeOffset nowUtc) => false;
     void SyncCounter(int counter, int tauntTurn = -1);
     void Reset(string reason);
 }

@@ -21,7 +21,15 @@ namespace MacSkua.Skadi;
 
 public sealed class SkadiModuleEntry : ISkadiModule
 {
-    public string ModuleVersion => "2.6.0";
+    private static readonly string ResolvedVersion = FormatAssemblyVersion();
+
+    private static string FormatAssemblyVersion()
+    {
+        Version? v = typeof(SkadiModuleEntry).Assembly.GetName().Version;
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.7.0";
+    }
+
+    public string ModuleVersion => ResolvedVersion;
     public string CopyrightNotice => "© 2026 Wstratos & Nguyen Gia Bao. All rights reserved. (LICENSE-SKADI)";
 
     public Bitmap? GetToolbarIcon()
