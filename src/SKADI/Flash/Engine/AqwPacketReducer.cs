@@ -1482,16 +1482,30 @@ internal sealed class AqwPacketReducer
 
         lock (_state.SyncRoot)
         {
+            HashSet<int>? addedTempIds = null;
             foreach (JProperty prop in itemsObj.Properties())
             {
                 if (prop.Value is not JObject it) continue;
                 int id = it["ItemID"]?.Value<int>() ?? (int.TryParse(prop.Name, out int pId) ? pId : 0);
-                if (id > 0)
+                if (id <= 0) continue;
+
+                if (_state.KnownDropItems.Count >= 256 && !_state.KnownDropItems.ContainsKey(id))
+                    _state.KnownDropItems.Clear();
+                _state.KnownDropItems[id] = (JObject)it.DeepClone();
+
+                bool isTemp = it["bTemp"]?.Value<int>() == 1 || it["bTemp"]?.Value<bool>() == true;
+                if (isTemp)
                 {
-                    if (_state.KnownDropItems.Count >= 256 && !_state.KnownDropItems.ContainsKey(id))
-                        _state.KnownDropItems.Clear();
-                    _state.KnownDropItems[id] = (JObject)it.DeepClone();
+                    _state.UpsertInventoryItemLocked(id, it, isTemp: true, isHouse: false);
+                    addedTempIds ??= new HashSet<int>();
+                    addedTempIds.Add(id);
                 }
+            }
+
+            if (addedTempIds is { Count: > 0 })
+            {
+                _state.ClearQuestDesyncForItemsLocked(addedTempIds);
+                _state.RecomputeQuestStatusesLocked(_utcNow());
             }
         }
     }
@@ -1513,7 +1527,9 @@ internal sealed class AqwPacketReducer
                     int id = it["ItemID"]?.Value<int>() ?? (int.TryParse(prop.Name, out int pId) ? pId : 0);
                     if (id <= 0) continue;
                     addedItemIds.Add(id);
-                    bool isTemp = it["bTemp"]?.Value<int>() == 1 || it["bTemp"]?.Value<bool>() == true;
+                    bool isTemp = it["bTemp"]?.Value<int>() == 1 ||
+                        it["bTemp"]?.Value<bool>() == true ||
+                        (it["bTemp"] is null && _state.TempItems.ContainsKey(id) && !_state.Inventory.ContainsKey(id));
                     bool isHouse = AqwStateStore.IsHouseItem(it);
                     _state.UpsertInventoryItemLocked(id, it, isTemp, isHouse);
                 }

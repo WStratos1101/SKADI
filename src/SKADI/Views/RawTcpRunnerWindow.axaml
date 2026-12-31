@@ -342,6 +342,103 @@
             </StackPanel>
           </Border>
 
+          <Border x:Name="BotProgressPanel"
+                  BorderBrush="#1A1D24"
+                  BorderThickness="0,1,0,0"
+                  Padding="0,8,0,0">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="BOT PROGRESS" Classes="sec-label" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="BotUptimeText" Text="00:00:00" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="9.5" Foreground="#64748B" VerticalAlignment="Center" />
+              </Grid>
+
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                <Border Grid.Column="0" Background="#12141A" BorderBrush="#1C2029" BorderThickness="1" CornerRadius="0" Padding="5,4">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="RUN" FontSize="8.5" Foreground="#64748B" FontWeight="SemiBold" />
+                    <TextBlock x:Name="BotRunCountText" Text="0" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="12" FontWeight="SemiBold" Foreground="#34D399" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Background="#12141A" BorderBrush="#1C2029" BorderThickness="1" CornerRadius="0" Padding="5,4">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="IDLE" FontSize="8.5" Foreground="#64748B" FontWeight="SemiBold" />
+                    <TextBlock x:Name="BotIdleCountText" Text="0" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="12" FontWeight="SemiBold" Foreground="#60A5FA" />
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Background="#12141A" BorderBrush="#1C2029" BorderThickness="1" CornerRadius="0" Padding="5,4">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="ALERT" FontSize="8.5" Foreground="#64748B" FontWeight="SemiBold" />
+                    <TextBlock x:Name="BotAlertCountText" Text="0" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="12" FontWeight="SemiBold" Foreground="#FBBF24" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+
+              <TextBlock x:Name="BotProgressEmptyText"
+                         Text="Add squad accounts to track live script progress."
+                         FontSize="10"
+                         Foreground="#5A6170"
+                         TextWrapping="Wrap"
+                         Margin="0,2,0,0" />
+              <ItemsControl x:Name="BotProgressItems">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="views:RawTcpSlotItem">
+                    <Border Background="#111319" BorderBrush="#1B1E26" BorderThickness="1" CornerRadius="0" Margin="0,0,0,4">
+                      <Grid ColumnDefinitions="3,*">
+                        <Border Grid.Column="0" Background="{Binding StatusBrush}" />
+                        <StackPanel Grid.Column="1" Spacing="2" Margin="6,4,6,5">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding HeaderName}"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="#E2E8F0"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding StatusText}"
+                                       FontFamily="Menlo, Monaco, Consolas, monospace"
+                                       FontSize="9"
+                                       Foreground="#7C8596"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                          <TextBlock Text="{Binding BotProgressText}"
+                                     FontFamily="Menlo, Monaco, Consolas, monospace"
+                                     FontSize="9.5"
+                                     Foreground="#CBD5E1"
+                                     TextTrimming="CharacterEllipsis" />
+                          <TextBlock IsVisible="{Binding HasBotTarget}"
+                                     Text="{Binding BotTargetText}"
+                                     FontFamily="Menlo, Monaco, Consolas, monospace"
+                                     FontSize="9"
+                                     Foreground="#7C8596"
+                                     TextTrimming="CharacterEllipsis" />
+                          <Border IsVisible="{Binding HasBotAlert}"
+                                  Background="#2A1F0D"
+                                  BorderBrush="#78350F"
+                                  BorderThickness="1"
+                                  CornerRadius="0"
+                                  Padding="4,2"
+                                  Margin="0,1,0,0">
+                            <TextBlock Text="{Binding BotAlertText}"
+                                       FontFamily="Menlo, Monaco, Consolas, monospace"
+                                       FontSize="9"
+                                       Foreground="#FBBF24"
+                                       TextTrimming="CharacterEllipsis" />
+                          </Border>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock x:Name="BotStatsFooterText"
+                         Text="Deaths: 0 · DC: 0"
+                         FontFamily="Menlo, Monaco, Consolas, monospace"
+                         FontSize="9.5"
+                         Foreground="#5E6676" />
+            </StackPanel>
+          </Border>
+
           <StackPanel x:Name="AssistInlineGroups" Spacing="8">
             <Border BorderBrush="#1A1D24" BorderThickness="0,1,0,0" Padding="0,8,0,0">
               <StackPanel Spacing="6">

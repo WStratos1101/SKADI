@@ -84,6 +84,15 @@ public partial class RawTcpSlotItem : ObservableObject
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private IBrush _statusBrush = StateIdleBrush;
+    [ObservableProperty] private string _botProgressText = "Idle";
+    [ObservableProperty] private string _botTargetText = string.Empty;
+    [ObservableProperty] private bool _hasBotTarget;
+    [ObservableProperty] private string _botAlertText = string.Empty;
+    [ObservableProperty] private bool _hasBotAlert;
+
+    private int _consecutiveIssueCount;
+    private string _lastIssueSignature = string.Empty;
+    private DateTime _lastProgressUtc = DateTime.MinValue;
 
     public string SlotIndexText => $"{SlotIndex:00}";
     public string HeaderName => string.IsNullOrWhiteSpace(DisplayName) ? Username : DisplayName;
@@ -258,6 +267,129 @@ public partial class RawTcpSlotItem : ObservableObject
             "shadowweaver of time" => "SWoT",
             _ => trimmed.Length <= 10 ? trimmed : trimmed[..10]
         };
+    }
+
+    public void ResetBotProgress()
+    {
+        _consecutiveIssueCount = 0;
+        _lastIssueSignature = string.Empty;
+        _lastProgressUtc = DateTime.MinValue;
+        BotProgressText = ScriptRunning ? "Running..." : "Idle";
+        BotTargetText = string.Empty;
+        HasBotTarget = false;
+        BotAlertText = string.Empty;
+        HasBotAlert = false;
+    }
+
+    public void UpdateBotProgressFromLog(string rawLine)
+    {
+        if (string.IsNullOrWhiteSpace(rawLine))
+            return;
+
+        string line = rawLine.Trim();
+
+        if (line.Contains("Failed to load shop", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Failed at buying", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("QuestDesync", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("rejected: Missing Turn In Item", StringComparison.OrdinalIgnoreCase))
+        {
+            bool isDesync = line.Contains("QuestDesync", StringComparison.OrdinalIgnoreCase) ||
+                            line.Contains("rejected: Missing Turn In Item", StringComparison.OrdinalIgnoreCase);
+            string sig = line.Contains("Failed to load shop", StringComparison.OrdinalIgnoreCase)
+                ? "Shop load failed"
+                : line.Contains("Failed at buying", StringComparison.OrdinalIgnoreCase)
+                    ? "Buy item failed"
+                    : "Quest desync";
+
+            _consecutiveIssueCount = string.Equals(_lastIssueSignature, sig, StringComparison.Ordinal)
+                ? _consecutiveIssueCount + 1
+                : 1;
+            _lastIssueSignature = sig;
+
+            int minThreshold = isDesync ? 5 : 2;
+            if (_consecutiveIssueCount >= minThreshold)
+            {
+                BotAlertText = $"Loop: {sig} (x{_consecutiveIssueCount})";
+                HasBotAlert = true;
+            }
+            return;
+        }
+
+        string body = line;
+        if (body.StartsWith('[') && body.IndexOf(']') is int closeBracket && closeBracket > 0 && closeBracket + 1 < body.Length)
+            body = body[(closeBracket + 1)..].TrimStart();
+        if (body.StartsWith('(') && body.IndexOf(')') is int closeParen && closeParen > 0 && closeParen + 1 < body.Length)
+            body = body[(closeParen + 1)..].TrimStart();
+
+        if (body.Contains("Bot stopped", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("Stopped (TCP stays online)", StringComparison.OrdinalIgnoreCase))
+        {
+            _consecutiveIssueCount = 0;
+            _lastIssueSignature = string.Empty;
+            BotAlertText = string.Empty;
+            HasBotAlert = false;
+            BotProgressText = "Stopped";
+            BotTargetText = string.Empty;
+            HasBotTarget = false;
+            return;
+        }
+
+        if (body.Contains("[DoAllEndgame:Progress]", StringComparison.OrdinalIgnoreCase))
+        {
+            int idx = body.IndexOf(']');
+            string summary = idx >= 0 && idx + 1 < body.Length ? body[(idx + 1)..].Trim() : body;
+            int pipeIdx = summary.IndexOf('|');
+            if (pipeIdx > 0)
+            {
+                BotProgressText = summary[..pipeIdx].Trim();
+                int targetIdx = summary.IndexOf("Target=", StringComparison.OrdinalIgnoreCase);
+                string targetVal = targetIdx >= 0
+                    ? summary[(targetIdx + "Target=".Length)..].Split('|')[0].Trim()
+                    : string.Empty;
+                if (!string.IsNullOrEmpty(targetVal) && targetVal != "-")
+                {
+                    BotTargetText = $"Target: {targetVal}";
+                    HasBotTarget = true;
+                }
+                else
+                {
+                    BotTargetText = string.Empty;
+                    HasBotTarget = false;
+                }
+            }
+            else
+            {
+                BotProgressText = summary;
+            }
+            _lastProgressUtc = DateTime.UtcNow;
+            return;
+        }
+
+        if (body.StartsWith("│ ✓ ", StringComparison.Ordinal) ||
+            body.StartsWith("│ → ", StringComparison.Ordinal) ||
+            body.StartsWith("│ ↓ ", StringComparison.Ordinal))
+        {
+            BotProgressText = body[4..].Trim();
+            _lastProgressUtc = DateTime.UtcNow;
+            return;
+        }
+
+        if (body.Contains("Farming ", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("Killing ", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("Next Goal:", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("Step #", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("Bot Started", StringComparison.OrdinalIgnoreCase))
+        {
+            BotProgressText = body.Length > 56 ? body[..56] + "..." : body;
+            _lastProgressUtc = DateTime.UtcNow;
+            if (_consecutiveIssueCount > 0 && !body.Contains("Merging", StringComparison.OrdinalIgnoreCase))
+            {
+                _consecutiveIssueCount = 0;
+                _lastIssueSignature = string.Empty;
+                BotAlertText = string.Empty;
+                HasBotAlert = false;
+            }
+        }
     }
 
     public void SetState(string stateKind, string statusLabel)

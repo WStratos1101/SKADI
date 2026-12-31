@@ -228,6 +228,7 @@ public partial class RawTcpRunnerWindow : Window
         catch { }
 
         RosterListBox.ItemsSource = _slots;
+        BotProgressItems.ItemsSource = _slots;
         _slots.CollectionChanged += (_, _) =>
         {
             ReindexSlots();
@@ -365,6 +366,7 @@ public partial class RawTcpRunnerWindow : Window
         BotConfigPanel.IsVisible = isBot;
         AssistConfigPanel.IsVisible = !isBot;
         AssistInlineGroups.IsVisible = !isBot;
+        BotProgressPanel.IsVisible = isBot;
 
         RefreshUltraRoleAssignments();
 
@@ -2006,6 +2008,7 @@ public partial class RawTcpRunnerWindow : Window
 
                     double totalGc = _slots.Where(s => s.IsRunning).Sum(s => s.GcMb);
                     HostTelemetryText.Text = $"TCP · {totalGc:F0} MB";
+                    UpdateBotProgressSummary();
                 });
             }
             catch { }
@@ -2234,6 +2237,7 @@ public partial class RawTcpRunnerWindow : Window
     {
         string prefixed = $"[{slot.HeaderName}] {line}";
         slot.AppendLog(line);
+        slot.UpdateBotProgressFromLog(line);
         AppendGlobalLog(prefixed, refresh: false);
 
         RawTcpSlotItem? selected = _selectedSlot;
@@ -2333,6 +2337,52 @@ public partial class RawTcpRunnerWindow : Window
         FooterSummaryText.Text = anyRunning
             ? $"{running} active · {modeDesc} · {FormatServerDisplay()}"
             : $"Ready · {modeDesc} · {FormatServerDisplay()}";
+
+        UpdateBotProgressSummary();
+    }
+
+    private void UpdateBotProgressSummary()
+    {
+        if (BotRunCountText is null || BotIdleCountText is null || BotAlertCountText is null)
+            return;
+
+        bool hasSlots = _slots.Count > 0;
+        if (BotProgressEmptyText is not null)
+            BotProgressEmptyText.IsVisible = !hasSlots;
+        if (BotProgressItems is not null)
+            BotProgressItems.IsVisible = hasSlots;
+
+        int runCount = _slots.Count(s => s.IsRunning && s.ScriptRunning);
+        int idleCount = _slots.Count(s => s.IsRunning && !s.ScriptRunning);
+        int alertCount = _slots.Count(s => s.HasBotAlert);
+        int totalDeaths = _slots.Sum(s => s.DeathCount);
+        int totalDc = _slots.Sum(s => s.DisconnectCount);
+
+        BotRunCountText.Text = runCount.ToString();
+        BotIdleCountText.Text = idleCount.ToString();
+        BotAlertCountText.Text = alertCount.ToString();
+
+        if (BotStatsFooterText is not null)
+            BotStatsFooterText.Text = $"Deaths: {totalDeaths} · DC: {totalDc}";
+
+        if (BotUptimeText is not null)
+        {
+            DateTime earliest = _slots
+                .Where(s => s.IsRunning && s.ConnectedUtc != DateTime.MinValue)
+                .Select(s => s.ConnectedUtc)
+                .DefaultIfEmpty(DateTime.MinValue)
+                .Min();
+            if (earliest != DateTime.MinValue)
+            {
+                TimeSpan elapsed = DateTime.UtcNow - earliest;
+                if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+                BotUptimeText.Text = $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+            }
+            else
+            {
+                BotUptimeText.Text = "00:00:00";
+            }
+        }
     }
 
     private void SyncAutoServerLabel()

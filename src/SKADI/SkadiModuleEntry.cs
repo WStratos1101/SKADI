@@ -26,7 +26,7 @@ public sealed class SkadiModuleEntry : ISkadiModule
     private static string FormatAssemblyVersion()
     {
         Version? v = typeof(SkadiModuleEntry).Assembly.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.8.3";
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.8.4";
     }
 
     public string ModuleVersion => ResolvedVersion;

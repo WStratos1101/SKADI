@@ -912,8 +912,31 @@ internal sealed class AqwActionDispatcher
                 return null;
 
             case "world.sendLoadShopRequest":
-                SendTrackedXtPacket($"%xt%zm%loadShop%{_state.RoomId}%{ArgInt(args, 0)}%");
+            {
+                bool needCombatExit = false;
+                int rid;
+                lock (_state.SyncRoot)
+                {
+                    rid = _state.RoomId;
+                    if (_state.PlayerState == 2 &&
+                        !string.Equals(_state.Cell, "Enter", StringComparison.OrdinalIgnoreCase))
+                    {
+                        needCombatExit = true;
+                        _state.Cell = "Enter";
+                        _state.Pad = "Spawn";
+                        _state.PlayerState = 1;
+                        _state.TargetMonMapId = 0;
+                        _state.AutoAttackActive = false;
+                    }
+                }
+                if (needCombatExit)
+                {
+                    SendTrackedXtPacket($"%xt%zm%moveToCell%{rid}%Enter%Spawn%");
+                    Thread.Sleep(250);
+                }
+                SendTrackedXtPacket($"%xt%zm%loadShop%{rid}%{ArgInt(args, 0)}%");
                 return null;
+            }
 
             case "world.sendBuyItemRequestWithQuantity":
             case "world.sendBuyItemRequest":

@@ -511,6 +511,9 @@ internal sealed class AqwStateStore
             int nowQty = qtyOverride
                 ?? itemData["iQtyNow"]?.Value<int>()
                 ?? ((existing["iQty"]?.Value<int>() ?? 0) + (itemData["iQty"]?.Value<int>() ?? 1));
+            int maxStack = itemData["iStk"]?.Value<int>() ?? existing["iStk"]?.Value<int>() ?? 0;
+            if (isTemp && maxStack > 0 && nowQty > maxStack)
+                nowQty = maxStack;
             if (nowQty <= 0)
             {
                 target.Remove(id);
@@ -525,6 +528,9 @@ internal sealed class AqwStateStore
         else
         {
             int initQty = qtyOverride ?? itemData["iQtyNow"]?.Value<int>() ?? itemData["iQty"]?.Value<int>() ?? 1;
+            int maxStack = itemData["iStk"]?.Value<int>() ?? 0;
+            if (isTemp && maxStack > 0 && initQty > maxStack)
+                initQty = maxStack;
             if (initQty <= 0) return;
             JObject clone = (JObject)itemData.DeepClone();
             clone["ItemID"] = id;
