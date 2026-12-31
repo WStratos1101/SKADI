@@ -11,7 +11,8 @@ public enum UltraMoveTarget
 {
     None,
     In,
-    Out
+    Out,
+    Center
 }
 
 public readonly record struct UltraActionDecision(
@@ -41,6 +42,8 @@ public interface IUltraBossStrategy
     int CurrentTauntTurn { get; }
 
     IReadOnlyList<string> PriorityTargetNames => Array.Empty<string>();
+    IReadOnlyList<string> TauntTargetNames => Array.Empty<string>();
+    IReadOnlyList<string> GetTauntTargetNames(SkadiUltraRole role) => TauntTargetNames;
     bool RequiresCounterPause => false;
     string? SuppressHealOnAura => null;
     bool SupportsTimedTauntLoop => false;

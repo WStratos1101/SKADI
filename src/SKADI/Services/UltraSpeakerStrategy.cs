@@ -153,18 +153,16 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
                 eventLabel = isTruth ? "TRUTH" : "LISTEN";
 
                 (string? TauntClass, string? MoveClass, UltraMoveTarget MoveDir, int WaitMs) action;
-                string tauntClass;
+                string? tauntClass;
                 lock (_lock)
                 {
                     int current = _speakerCounter;
-                    int currentTruthTurn = _tauntTurn;
                     action = WhatActionRaw(current);
-                    tauntClass = ResolveTaunterForBeat(isTruth, currentTruthTurn);
+                    tauntClass = action.TauntClass;
                     if (current >= 15)
                         _speakerCounter = 1;
                     _speakerCounter++;
-                    if (isTruth)
-                        _tauntTurn++;
+                    _tauntTurn++;
                     counterAfter = _speakerCounter;
                 }
 

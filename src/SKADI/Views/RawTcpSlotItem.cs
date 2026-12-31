@@ -14,8 +14,9 @@ namespace MacSkua.Skadi.Views;
 
 public partial class RawTcpSlotItem : ObservableObject
 {
-    private static readonly IBrush StateOnlineBrush = new SolidColorBrush(Color.Parse("#34D399")).ToImmutable();
-    private static readonly IBrush StateAssistBrush = new SolidColorBrush(Color.Parse("#60A5FA")).ToImmutable();
+    private static readonly IBrush StateRunningBrush = new SolidColorBrush(Color.Parse("#34D399")).ToImmutable();
+    private static readonly IBrush StateOnlineBrush = new SolidColorBrush(Color.Parse("#60A5FA")).ToImmutable();
+    private static readonly IBrush StateAssistBrush = new SolidColorBrush(Color.Parse("#A78BFA")).ToImmutable();
     private static readonly IBrush StateConnectingBrush = new SolidColorBrush(Color.Parse("#FBBF24")).ToImmutable();
     private static readonly IBrush StateErrorBrush = new SolidColorBrush(Color.Parse("#F87171")).ToImmutable();
     private static readonly IBrush StateIdleBrush = new SolidColorBrush(Color.Parse("#3F4451")).ToImmutable();
@@ -264,6 +265,7 @@ public partial class RawTcpSlotItem : ObservableObject
         StatusText = statusLabel;
         StatusBrush = stateKind switch
         {
+            "running" => StateRunningBrush,
             "online" => StateOnlineBrush,
             "assist" => StateAssistBrush,
             "connecting" => StateConnectingBrush,

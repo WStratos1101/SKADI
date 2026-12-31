@@ -1986,7 +1986,7 @@ public partial class RawTcpRunnerWindow : Window
                     else if (running)
                     {
                         slot.AssistLabel = string.Empty;
-                        slot.SetState("online", "Running Bot");
+                        slot.SetState("running", "Running Bot");
                     }
                     else if (assistRunning)
                     {
