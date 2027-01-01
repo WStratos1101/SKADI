@@ -89,6 +89,17 @@ internal sealed class AqwPacketReducer
                     if (text.Contains("disconnected", StringComparison.OrdinalIgnoreCase) ||
                         text.Contains("kicked", StringComparison.OrdinalIgnoreCase))
                         _state.IsKicked = true;
+                    if (string.Equals(cmd, "warning", StringComparison.OrdinalIgnoreCase) &&
+                        _state.MapLoadInProgress &&
+                        !text.Contains("joining", StringComparison.OrdinalIgnoreCase) &&
+                        !text.Contains("loading", StringComparison.OrdinalIgnoreCase))
+                    {
+                        lock (_state.SyncRoot)
+                        {
+                            _state.MapLoadInProgress = false;
+                            _state.MapLoadStartedUtc = DateTimeOffset.MinValue;
+                        }
+                    }
                     if (text.Contains("do not have", StringComparison.OrdinalIgnoreCase) ||
                         text.Contains("don't have", StringComparison.OrdinalIgnoreCase) ||
                         text.Contains("insufficient", StringComparison.OrdinalIgnoreCase))
@@ -124,7 +135,7 @@ internal sealed class AqwPacketReducer
         return effects;
     }
 
-    public (JObject? DataObj, List<ReducerEffect> Effects) ApplyJsonPacket(string json)
+    public (JObject? DataObj, List<ReducerEffect> Effects) ApplyJsonPacket(string json, bool isLocalClientPacket = false)
     {
         List<ReducerEffect> effects = new();
         JObject root = JObject.Parse(json);
@@ -302,7 +313,7 @@ internal sealed class AqwPacketReducer
                 ParseAddGoldExp(o);
                 break;
             case "levelUp":
-                ParseLevelUp(o);
+                ParseLevelUp(o, isLocalClientPacket);
                 break;
         }
 
@@ -775,8 +786,12 @@ internal sealed class AqwPacketReducer
         string joinedMap;
         lock (_state.SyncRoot)
         {
+            string prevMap = _state.MapName;
             _state.MapLoadInProgress = false;
+            _state.MapLoadStartedUtc = DateTimeOffset.MinValue;
             _state.MapName = o["strMapName"]?.Value<string>() ?? _state.MapName;
+            if (!string.Equals(prevMap, _state.MapName, StringComparison.OrdinalIgnoreCase))
+                _state.ClientSpoofedLevel = 0;
             _state.AreaName = o["areaName"]?.Value<string>() ?? _state.MapName;
             string? mapFileStr = o["strMapFileName"]?.Value<string>();
             if (!string.IsNullOrWhiteSpace(mapFileStr))
@@ -1337,14 +1352,18 @@ internal sealed class AqwPacketReducer
                 if (src is not null)
                 {
                     JObject clone = (JObject)src.DeepClone();
-                    clone["isOK"] ??= true;
+                    if (i is >= 1 and <= 4 && _state.ClassRank < AqwStateStore.GetRequiredClassRankForSkillSlot(i))
+                        clone["isOK"] = false;
+                    else
+                        clone["isOK"] ??= true;
                     clone["ts"] = 0;
                     clone["lock"] = false;
                     nextSkills.Add(clone);
                 }
                 else
                 {
-                    nextSkills.Add(new JObject { ["ref"] = i == 0 ? "aa" : $"a{i}", ["isOK"] = true, ["cd"] = 2000, ["mp"] = 0, ["tgt"] = "h", ["ts"] = 0 });
+                    bool unlocked = i is < 1 or > 4 || _state.ClassRank >= AqwStateStore.GetRequiredClassRankForSkillSlot(i);
+                    nextSkills.Add(new JObject { ["ref"] = i == 0 ? "aa" : $"a{i}", ["isOK"] = unlocked, ["cd"] = 2000, ["mp"] = 0, ["tgt"] = "h", ["ts"] = 0 });
                 }
             }
 
@@ -1460,7 +1479,14 @@ internal sealed class AqwPacketReducer
             }
             target["bEquip"] = 1;
             if (string.Equals(sType, "Class", StringComparison.OrdinalIgnoreCase))
+            {
                 _state.ClassName = target["sName"]?.Value<string>() ?? _state.ClassName;
+                if (target["iQty"] is JToken cpTok && int.TryParse(cpTok.ToString(), out int classCp))
+                {
+                    _state.TotalCp = Math.Max(0, classCp);
+                    _state.UpdateClassRankLocked();
+                }
+            }
         }
     }
 
@@ -2292,13 +2318,21 @@ internal sealed class AqwPacketReducer
         }
     }
 
-    private void ParseLevelUp(JObject o)
+    private void ParseLevelUp(JObject o, bool isLocalClientPacket)
     {
         lock (_state.SyncRoot)
         {
+            if (isLocalClientPacket)
+            {
+                if (o["intLevel"] is not null)
+                    _state.ClientSpoofedLevel = o["intLevel"]!.Value<int>();
+                return;
+            }
+
             if (o["intLevel"] is not null) _state.Level = o["intLevel"]!.Value<int>();
             if (o["intExpToLevel"] is not null) _state.ExpToLevel = o["intExpToLevel"]!.Value<int>();
             if (o["xp"] is not null) _state.Exp = o["xp"]!.Value<int>();
+            _state.ClientSpoofedLevel = 0;
         }
     }
 }

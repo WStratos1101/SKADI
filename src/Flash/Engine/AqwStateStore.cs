@@ -100,6 +100,7 @@ internal sealed class AqwStateStore
     public DateTimeOffset LastInventoryResyncUtc = DateTimeOffset.MinValue;
     public DateTimeOffset LastShopAutoFixUtc = DateTimeOffset.MinValue;
     public DateTimeOffset LastBankLoadUtc = DateTimeOffset.MinValue;
+    public DateTimeOffset MapLoadStartedUtc = DateTimeOffset.MinValue;
 
     public volatile bool IsInitialized;
     public volatile bool IsConnected;
@@ -136,6 +137,8 @@ internal sealed class AqwStateStore
     public int Mp = 100;
     public int MaxMp = 100;
     public int Level = 1;
+    public int ClientSpoofedLevel;
+    public string LastConnectError = string.Empty;
     public int PlayerState = 1; // 0=dead, 1=idle, 2=combat
     public bool Afk;
     public double Haste;
@@ -221,6 +224,9 @@ internal sealed class AqwStateStore
         EquippedConsumableItemId = 0;
         AutoAttackActive = false;
         MapLoadInProgress = false;
+        MapLoadStartedUtc = DateTimeOffset.MinValue;
+        ClientSpoofedLevel = 0;
+        LastConnectError = string.Empty;
         InventoryLoaded = false;
         IsKicked = false;
         LockdownPots = false;
@@ -385,6 +391,36 @@ internal sealed class AqwStateStore
         f["iRepToRank"] = nextReq;
     }
 
+    public static int GetRequiredClassRankForSkillSlot(int index) => index switch
+    {
+        2 => 2,
+        3 => 3,
+        4 => 5,
+        _ => 1
+    };
+
+    public bool IsSkillUnlockedLocked(int index, JObject sk)
+    {
+        if (index is >= 1 and <= 4 && ClassRank < GetRequiredClassRankForSkillSlot(index))
+            return false;
+        if (sk["isOK"] is JToken okTok && okTok.Type == JTokenType.Boolean && !okTok.Value<bool>())
+            return false;
+        return true;
+    }
+
+    public bool IsMapLoadInProgressLocked(DateTimeOffset now)
+    {
+        if (!MapLoadInProgress)
+            return false;
+        if (MapLoadStartedUtc != DateTimeOffset.MinValue && (now - MapLoadStartedUtc).TotalSeconds >= 8.0)
+        {
+            MapLoadInProgress = false;
+            MapLoadStartedUtc = DateTimeOffset.MinValue;
+            return false;
+        }
+        return true;
+    }
+
     public void UpdateClassRankLocked()
     {
         (int rank, int curCp, int cpToRank) = ComputeRankProgress(TotalCp);
@@ -395,6 +431,12 @@ internal sealed class AqwStateStore
         ObjData["iCurCP"] = curCp;
         ObjData["iCPToRank"] = cpToRank;
         ObjData["iRank"] = rank;
+
+        for (int i = 1; i <= 4 && i < ActiveSkills.Count; i++)
+        {
+            if (ActiveSkills[i] is JObject sk && sk["lock"]?.Value<bool>() != true)
+                sk["isOK"] = rank >= GetRequiredClassRankForSkillSlot(i);
+        }
 
         JObject? eqClass = Inventory.Values.FirstOrDefault(i =>
             (i["bEquip"]?.Value<int>() == 1 || i["bEquip"]?.Value<bool>() == true) &&

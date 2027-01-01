@@ -3,8 +3,8 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.8.7
-  official_release_date: 2027-01-01
+  version: 2.8.8
+  official_release_date: 2027-01-02
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
 
@@ -23,14 +23,14 @@
 </p>
 
 <p>
-  Current release <code>v2.8.7</code> · 2027-01-01 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
+  Current release <code>v2.8.8</code> · 2027-01-02 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/release-v2.8.7-007ACC?style=flat-square" alt="Release v2.8.7" />
+  <img src="https://img.shields.io/badge/release-v2.8.8-007ACC?style=flat-square" alt="Release v2.8.8" />
   <img src="https://img.shields.io/badge/GPU-0%25%20Raw--TCP-4CBB17?style=flat-square" alt="0% GPU Raw-TCP" />
   <img src="https://img.shields.io/badge/ultras-11%20Bosses-E05D44?style=flat-square" alt="11 Ultra Bosses" />
-  <img src="https://img.shields.io/badge/tests-64%2F64%20PASS-4CBB17?style=flat-square" alt="64/64 PASS" />
+  <img src="https://img.shields.io/badge/tests-68%2F68%20PASS-4CBB17?style=flat-square" alt="68/68 PASS" />
   <img src="https://img.shields.io/badge/partnership-MacSkua%20x%20SKADI-2E8B57?style=flat-square" alt="MacSkua x SKADI" />
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-555555?style=flat-square" alt="All Rights Reserved" />
 </p>
@@ -46,7 +46,7 @@
 <h3>⬇️ <a href="https://github.com/WStratos1101/SKADI/releases/latest">Download Latest (Releases)</a> · <a href="https://github.com/WStratos1101/SKADI/releases">All Releases</a> · <a href="https://github.com/WStratos1101/MacSkua/releases/latest">Bundled MacSkua</a></h3>
 
 <p>
-  Official standalone repository and release record of SKADI Assistant <code>v2.8.7</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
+  Official standalone repository and release record of SKADI Assistant <code>v2.8.8</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
 </p>
 
 <p><em>Vietnamese guide first (<a href="#english">jump to Full English below</a>).</em></p>
@@ -72,23 +72,22 @@ Mở nhiều tài khoản phụ theo cách truyền thống buộc máy phải c
 ### Nâng cấp & Lịch sử phiên bản
 
 <details open>
-<summary>Nâng cấp nổi bật ở v2.8.7 (nhấn để thu gọn / mở rộng)</summary>
+<summary>Nâng cấp nổi bật ở v2.8.8 (nhấn để thu gọn / mở rộng)</summary>
 
 | Hạng mục | Chi tiết |
 | --- | --- |
-| Fix bug `Scroll of Enrage` (SoE) & Restock nhanh bằng Gold | Rút sẵn `Scroll of Enrage`, nguyên liệu và Gold Voucher từ Bank trước (0 Gold), bổ sung nhanh lên `>= 120` cuộn qua `/spellcraft` (Shop `693`) bằng Gold khi đủ ngưỡng (khóa cứng 0 AC). |
-| Chống lặp vô hạn & chống đốt Potion | Khắc phục vòng lặp khi không thể restock Scroll, đảm bảo potion chuẩn bị trận chỉ dùng tối đa 1 lần mỗi lượt đánh boss, và tách quest Spellcraft khỏi `QuestSync` trong chế độ Ultra để không làm nhiễu đồng đội. |
-| Ổn định chế độ Ultra `ALL` & Bảo mật (kế thừa từ `v2.8.6`) | Đảm bảo tự động quét quest và chuyển liền mạch sang boss tiếp theo trong chế độ Ultra `ALL`, đi kèm toàn bộ nâng cấp bảo mật từ `v2.8.6`. |
+| Fix bug | Sửa lỗi vận hành lõi Raw-TCP và cải thiện độ ổn định chung. |
 
 </details>
 
 <details>
-<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.7)</summary>
+<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.8)</summary>
 
 Mốc phát hành đối chiếu từ [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) và [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | Phiên bản SKADI | Bản MacSkua đi kèm | Ngày phát hành | Điểm thay đổi chính |
 | --- | --- | --- | --- |
+| `v2.8.8` | `MacSkua v2.7.1` | `2027-01-02` | Fix bug. |
 | `v2.8.7` | `MacSkua v2.7.1` | `2027-01-01` | Fix bug `Scroll of Enrage` (SoE): tự rút nguyên liệu & Gold Voucher từ Bank trước, restock nhanh `>= 120` cuộn bằng Gold tại `/spellcraft` (Shop `693`, khóa cứng 0 AC); chống lặp `EnsureScroll` & chống đốt potion nhiều lần; tách quest Spellcraft khỏi `QuestSync` trong Ultra; đạt `64/64` bài test tự động PASS. |
 | `v2.8.6` | `MacSkua v2.7.1` | `2027-01-01` | Nâng cấp bảo mật cho lõi SKADI và kênh giao tiếp nội bộ; sửa lỗi truyền trạng thái phiên hàng đợi trong chế độ Ultra `ALL`. |
 | `v2.8.5` | `MacSkua v2.7.0` | `2027-01-01` | Ra mắt hệ thống Ultra Prep quét Inventory/Bank kèm khóa cứng 0 AC, hộp thoại xác nhận tổng hợp cho cả đội hình (tự bỏ qua khi AFK) và mua thẳng Potion bằng Gold không cần chế tay; nâng cấp chống kẹt nhịp kỹ năng, tự bọc lót taunt và hoàn thiện ổn định thực chiến cho toàn bộ 11 Ultra Boss; bổ sung thu gọn từng cánh Dock, Pop-out/Re-dock và QuestSync xả stack tự động. |
@@ -145,23 +144,22 @@ Running multiple alt accounts through traditional Flash/Ruffle windows quickly s
 ### Upgrades & Version History
 
 <details open>
-<summary>Key upgrades in v2.8.7 (click to collapse / expand)</summary>
+<summary>Key upgrades in v2.8.8 (click to collapse / expand)</summary>
 
 | Area | Details |
 | --- | --- |
-| `Scroll of Enrage` (SoE) Fix & Fast Gold Restock | Withdraws owned `Scroll of Enrage`, materials, and Gold Vouchers from Bank first (0 Gold), then restocks quickly to `>= 120` scrolls via `/spellcraft` (Shop `693`) using Gold when eligible (strict 0-AC guard). |
-| Loop & Potion Burn Prevention | Stops infinite retry loops when scrolls cannot be restocked, ensures pre-fight potions are consumed at most once per boss prep, and excludes internal Spellcraft quests from Ultra `QuestSync`. |
-| Ultra `ALL` Progression & Security Hardening (from `v2.8.6`) | Ensures seamless quest scanning and automatic boss-to-boss progression in Ultra `ALL` mode, building on the `v2.8.6` security hardening release. |
+| Bug Fixes | Bug fixes and stability improvements for the Raw-TCP core. |
 
 </details>
 
 <details>
-<summary>Full release timeline (v2.2.0 to v2.8.7)</summary>
+<summary>Full release timeline (v2.2.0 to v2.8.8)</summary>
 
 Cross-referenced from [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) and [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | SKADI Version | Bundled MacSkua Release | Release Date | Highlights |
 | --- | --- | --- | --- |
+| `v2.8.8` | `MacSkua v2.7.1` | `2027-01-02` | Bug fixes. |
 | `v2.8.7` | `MacSkua v2.7.1` | `2027-01-01` | Fixed `Scroll of Enrage` (SoE) restock bugs: withdraws owned scrolls, inks, quills, and Gold Vouchers from Bank first, fast Gold restock to `>= 120` via `/spellcraft` Shop `693` (strict 0-AC guard); prevented `EnsureScroll` loops and duplicate potion usage; isolated Spellcraft quests from Ultra `QuestSync`; `64/64` automated tests PASS. |
 | `v2.8.6` | `MacSkua v2.7.1` | `2027-01-01` | Security hardening across SKADI runtime and internal communications; fixed Ultra `ALL` queue session propagation. |
 | `v2.8.5` | `MacSkua v2.7.0` | `2027-01-01` | Introduced Smart Ultra Prep (Inventory/Bank scan, strict 0-AC guard, consolidated Squad confirmation dialog with AFK auto-skip, and direct Gold potion purchasing without manual crafting); improved Ultra Boss reliability with global GCD protection, automatic backup taunting, and refined weekly boss strategies across all 11 Ultras; added collapsible Dock wings, Pop-out/Re-dock windowing, and stack-aware Leader QuestSync. |

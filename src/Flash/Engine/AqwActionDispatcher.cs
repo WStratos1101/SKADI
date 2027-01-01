@@ -94,6 +94,7 @@ internal sealed class AqwActionDispatcher
                         lock (_state.SyncRoot)
                         {
                             _state.MapLoadInProgress = true;
+                            _state.MapLoadStartedUtc = _utcNow();
                             _state.AutoAttackActive = false;
                             _state.TargetMonMapId = 0;
                             _state.MarkActionLockUsedLocked("tfer", nowMs);
@@ -1148,6 +1149,8 @@ internal sealed class AqwActionDispatcher
                 return false;
             if (sk["skillLock"]?.Value<bool>() == true || sk["lock"]?.Value<bool>() == true)
                 return false;
+            if (!_state.IsSkillUnlockedLocked(index, sk))
+                return false;
 
             DateTimeOffset now = _utcNow();
             long nowMs = now.ToUnixTimeMilliseconds();
@@ -1206,6 +1209,8 @@ internal sealed class AqwActionDispatcher
             if (index < 0 || index >= _state.ActiveSkills.Count || _state.ActiveSkills[index] is not JObject sk)
                 return false;
             if (sk["skillLock"]?.Value<bool>() == true || sk["lock"]?.Value<bool>() == true)
+                return false;
+            if (!_state.IsSkillUnlockedLocked(index, sk))
                 return false;
 
             DateTimeOffset now = _utcNow();
@@ -1695,7 +1700,7 @@ internal sealed class AqwActionDispatcher
         return path switch
         {
             "world" or "world.myAvatar" or "sfc" => !_state.IsLoggedIn,
-            "mcConnDetail.stage" => true,
+            "mcConnDetail.stage" => string.IsNullOrEmpty(_state.LastConnectError),
             "mcLogin.sl" or "mcLogin.sl.iList" => _state.IsLoggedIn,
             "world.shopinfo" => _state.ShopInfo is null,
             "world.myAvatar.target" => _state.TargetMonMapId <= 0,
@@ -1755,6 +1760,8 @@ internal sealed class AqwActionDispatcher
                         string? sub = close + 1 < path.Length ? path[(close + 1)..].TrimStart('.') : null;
                         if (string.Equals(sub, "isOK", StringComparison.OrdinalIgnoreCase))
                         {
+                            if (!_state.IsSkillUnlockedLocked(skIdx, skObj))
+                                return "false";
                             long nowMs = _utcNow().ToUnixTimeMilliseconds();
                             int cd = skObj["OldCD"]?.Value<int>() ?? skObj["cd"]?.Value<int>() ?? 2000;
                             double effCd = _state.GetEffectiveCooldownMsLocked(cd);
@@ -1797,7 +1804,7 @@ internal sealed class AqwActionDispatcher
                 "ui.mcInterface.mcGold.strGold.text" => JsonConvert.SerializeObject(_state.Gold.ToString("N0", CultureInfo.InvariantCulture)),
                 "ui.monsterIcon.redX.visible" => "false",
                 "world.curRoom" => _state.RoomId.ToString(CultureInfo.InvariantCulture),
-                "world.mapLoadInProgress" => _state.MapLoadInProgress ? "true" : "false",
+                "world.mapLoadInProgress" => _state.IsMapLoadInProgressLocked(_utcNow()) ? "true" : "false",
                 "world.strFrame" => JsonConvert.SerializeObject(_state.Cell),
                 "world.strPad" => JsonConvert.SerializeObject(_state.Pad),
                 "world.spawnPoint.strFrame" => JsonConvert.SerializeObject(_state.SpawnCell),
@@ -1827,7 +1834,8 @@ internal sealed class AqwActionDispatcher
                 "world.myAvatar.dataLeaf.intHPMax" or "world.myAvatar.objData.intHPMax" => _state.MaxHp.ToString(CultureInfo.InvariantCulture),
                 "world.myAvatar.dataLeaf.intMP" or "world.myAvatar.objData.intMP" => _state.Mp.ToString(CultureInfo.InvariantCulture),
                 "world.myAvatar.dataLeaf.intMPMax" or "world.myAvatar.objData.intMPMax" => _state.MaxMp.ToString(CultureInfo.InvariantCulture),
-                "world.myAvatar.dataLeaf.intLevel" or "world.myAvatar.objData.intLevel" => _state.Level.ToString(CultureInfo.InvariantCulture),
+                "world.myAvatar.dataLeaf.intLevel" => _state.Level.ToString(CultureInfo.InvariantCulture),
+                "world.myAvatar.objData.intLevel" => (_state.ClientSpoofedLevel > 0 ? _state.ClientSpoofedLevel : _state.Level).ToString(CultureInfo.InvariantCulture),
                 "world.myAvatar.dataLeaf.intState" => online ? _state.PlayerState.ToString(CultureInfo.InvariantCulture) : "0",
                 "world.myAvatar.dataLeaf.afk" => _state.Afk ? "true" : "false",
                 "world.myAvatar.dataLeaf.sta" => _state.Sta.ToString(Formatting.None),
@@ -1871,7 +1879,7 @@ internal sealed class AqwActionDispatcher
                 "world.myAvatar.target.dataLeaf.iLvl" or "world.myAvatar.target.objData.iLvl" => GetTargetFieldLocked("iLvl", "0"),
                 "mcLogin.visible" => _state.IsLoggedIn ? "false" : "true",
                 "mcLogin.sl.iList.numChildren" => _state.IsLoggedIn ? "0" : "13",
-                "mcConnDetail.txtDetail.text" => "\"\"",
+                "mcConnDetail.txtDetail.text" => JsonConvert.SerializeObject(_state.LastConnectError),
                 "ui.mcPopup.currentLabel" => "\"\"",
                 "world.ui.mcDropMenu.numChildren" => "0",
                 "stage.frameRate" => "1",

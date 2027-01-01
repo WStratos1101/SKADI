@@ -119,6 +119,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         try
         {
             await DisconnectInternalAsync().ConfigureAwait(false);
+            _state.LastConnectError = string.Empty;
 
             _state.Username = username.Trim();
             _state.Password = password;
@@ -167,6 +168,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             if (server is null)
             {
                 string err = $"No online server matching '{_state.ServerName}'.";
+                _state.LastConnectError = $"Connection lost: {err}";
                 EmitLog($"[HTTP] {err}");
                 return (false, err);
             }
@@ -194,6 +196,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         }
         catch (Exception ex)
         {
+            _state.LastConnectError = $"Connection lost: {ex.Message}";
             EmitLog($"[TCP] Connect error: {ex.Message}");
             return (false, ex.Message);
         }
@@ -214,10 +217,17 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
         try
         {
             await DisconnectInternalAsync().ConfigureAwait(false);
+            _state.LastConnectError = string.Empty;
             _state.Username = username.Trim();
             _state.ServerIp = host;
             _state.ServerName = "Loopback";
             return await ConnectSfsInternalAsync(host, port, _state.Username, token, "5.31", null, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _state.LastConnectError = $"Connection lost: {ex.Message}";
+            EmitLog($"[TCP] Connect error: {ex.Message}");
+            return (false, ex.Message);
         }
         finally
         {
@@ -271,6 +281,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             await sfs.ConnectAndHandshakeAsync(host, port, username, token, clientVersion: reqVer, onStepLog: EmitLog, ct: _sessionCts.Token).ConfigureAwait(false);
         }
 
+        _state.LastConnectError = string.Empty;
         _state.IsConnected = true;
         _state.IsLoggedIn = true;
 
@@ -326,6 +337,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
                 : "Server did not finish loading inventory";
             EmitLog($"[Init] Aborting incomplete session: {reason}.");
             await DisconnectInternalAsync().ConfigureAwait(false);
+            _state.LastConnectError = string.Empty;
             return (false, reason);
         }
 
@@ -423,7 +435,7 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
     private void ApplyLocalClientPacket(string pkt)
     {
         List<ReducerEffect> effects = pkt.TrimStart().StartsWith('{')
-            ? _reducer.ApplyJsonPacket(pkt).Effects
+            ? _reducer.ApplyJsonPacket(pkt, isLocalClientPacket: true).Effects
             : _reducer.ApplyStringPacket(pkt);
         if (effects.Count > 0)
             ExecuteReducerEffects(effects);
