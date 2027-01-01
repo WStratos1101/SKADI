@@ -59,7 +59,7 @@ public sealed class AqwHttpClient : IDisposable
             _ownsClient = false;
         }
 
-        if (!_http.DefaultRequestHeaders.UserAgent.Any())
+        if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
         {
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36");
         }

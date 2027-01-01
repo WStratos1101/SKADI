@@ -306,6 +306,7 @@
                     <ComboBox Grid.Column="1" x:Name="UltraRoleCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="UltraSetting_Changed" />
                   </Grid>
                   <CheckBox x:Name="UltraAutoQuestCheck" Classes="compact" Content="Auto Quest (Weekly)" IsCheckedChanged="UltraSetting_Changed" />
+                  <CheckBox x:Name="UltraAutoGearCheck" Classes="compact" Content="Auto Boost &amp; Enhance" ToolTip.Tip="Scan inventory for boost gear &amp; target enhancements first; auto-enhance only when missing" IsCheckedChanged="UltraSetting_Changed" />
                   <TextBlock x:Name="UltraFlowHintText" Text="4-acc SKADI" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="9.5" Foreground="#F43F5E" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
               </Border>
@@ -337,7 +338,13 @@
                 </Grid>
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Skill" FontSize="10.5" Foreground="#8B92A0" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SkillPresetCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="SkillPresetCombo_SelectionChanged" />
+                <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,3,Auto">
+                  <ComboBox Grid.Column="0" x:Name="SkillPresetCombo" HorizontalAlignment="Stretch" FontSize="10.5" Height="26" SelectionChanged="SkillPresetCombo_SelectionChanged" />
+                  <Button Grid.Column="2" x:Name="PinSkillButton" Click="PinSkill_Click" Classes="icon-btn" Width="32" Height="26" Padding="0"
+                          ToolTip.Tip="Set: keep this SKADI skill combo active for Launcher Auto even when SKADI is closed">
+                    <TextBlock x:Name="PinSkillText" Text="Set" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                  </Button>
+                </Grid>
               </Grid>
             </StackPanel>
           </Border>
@@ -577,7 +584,7 @@
         </Style>
       </Grid.Styles>
 
-      <Grid Grid.Row="0" RowDefinitions="Auto,Auto,*">
+      <Grid Grid.Row="0" RowDefinitions="Auto,Auto,Auto,*">
         <Border Grid.Row="0"
                 Background="#101217"
                 BorderBrush="#1A1D24"
@@ -639,7 +646,70 @@
           </StackPanel>
         </Border>
 
-        <Grid Grid.Row="2">
+        <Border Grid.Row="2"
+                x:Name="UltraBossHpPanel"
+                IsVisible="False"
+                Background="#151015"
+                BorderBrush="#4A1B28"
+                BorderThickness="0,0,0,1"
+                Padding="8,5">
+          <StackPanel Spacing="3">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBlock Grid.Column="0"
+                         x:Name="UltraBossNameText"
+                         Text="Boss"
+                         FontSize="10.5"
+                         FontWeight="SemiBold"
+                         Foreground="#F8FAFC"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1"
+                         x:Name="UltraBossPctText"
+                         Text="100%"
+                         FontFamily="Menlo, Monaco, Consolas, monospace"
+                         FontSize="10"
+                         FontWeight="Bold"
+                         Foreground="#FB7185" />
+            </Grid>
+            <ProgressBar x:Name="UltraBossHpBar"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="100"
+                         Height="4"
+                         MinHeight="4"
+                         Background="#261820"
+                         Foreground="#E11D48"
+                         BorderThickness="0"
+                         CornerRadius="0" />
+            <TextBlock x:Name="UltraBossHpDetailText"
+                       Text="0 / 0 HP"
+                       FontFamily="Menlo, Monaco, Consolas, monospace"
+                       FontSize="9"
+                       Foreground="#94A3B8" />
+            <StackPanel x:Name="UltraAdd0Panel" IsVisible="False" Spacing="1" Margin="0,2,0,0">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <TextBlock Grid.Column="0" x:Name="UltraAdd0NameText" Text="" FontSize="9.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" x:Name="UltraAdd0PctText" Text="" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="9" Foreground="#FBBF24" />
+              </Grid>
+              <ProgressBar x:Name="UltraAdd0HpBar" Minimum="0" Maximum="100" Value="0" Height="3" MinHeight="3" Background="#241E14" Foreground="#F59E0B" BorderThickness="0" CornerRadius="0" />
+            </StackPanel>
+            <StackPanel x:Name="UltraAdd1Panel" IsVisible="False" Spacing="1" Margin="0,1,0,0">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <TextBlock Grid.Column="0" x:Name="UltraAdd1NameText" Text="" FontSize="9.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" x:Name="UltraAdd1PctText" Text="" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="9" Foreground="#FBBF24" />
+              </Grid>
+              <ProgressBar x:Name="UltraAdd1HpBar" Minimum="0" Maximum="100" Value="0" Height="3" MinHeight="3" Background="#241E14" Foreground="#F59E0B" BorderThickness="0" CornerRadius="0" />
+            </StackPanel>
+            <StackPanel x:Name="UltraAdd2Panel" IsVisible="False" Spacing="1" Margin="0,1,0,0">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <TextBlock Grid.Column="0" x:Name="UltraAdd2NameText" Text="" FontSize="9.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" x:Name="UltraAdd2PctText" Text="" FontFamily="Menlo, Monaco, Consolas, monospace" FontSize="9" Foreground="#FBBF24" />
+              </Grid>
+              <ProgressBar x:Name="UltraAdd2HpBar" Minimum="0" Maximum="100" Value="0" Height="3" MinHeight="3" Background="#241E14" Foreground="#F59E0B" BorderThickness="0" CornerRadius="0" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="3">
           <StackPanel x:Name="EmptyRosterState"
                       VerticalAlignment="Center"
                       HorizontalAlignment="Center"

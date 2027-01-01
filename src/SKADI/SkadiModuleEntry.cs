@@ -26,7 +26,7 @@ public sealed class SkadiModuleEntry : ISkadiModule
     private static string FormatAssemblyVersion()
     {
         Version? v = typeof(SkadiModuleEntry).Assembly.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.8.4";
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.8.5";
     }
 
     public string ModuleVersion => ResolvedVersion;
@@ -117,6 +117,59 @@ public sealed class SkadiModuleEntry : ISkadiModule
         return false;
     }
 
+    public bool TryResolveLauncherAutoSkill(
+        string currentClass,
+        bool skadiOpen,
+        string? selectedSkillPreset,
+        out SkadiSkillPreset? preset,
+        out ClassUseMode? useMode)
+    {
+        preset = null;
+        useMode = null;
+
+        SkadiSettings settings = SkadiSettings.Load();
+        bool pinned = settings.PinSkillForLauncherAuto;
+        if (!skadiOpen && !pinned)
+            return false;
+
+        string chosen = !string.IsNullOrWhiteSpace(selectedSkillPreset)
+            ? selectedSkillPreset.Trim()
+            : (pinned && !string.IsNullOrWhiteSpace(settings.PinnedLauncherSkillPreset)
+                ? settings.PinnedLauncherSkillPreset.Trim()
+                : (settings.DefaultSkillPreset ?? string.Empty).Trim());
+
+        if (chosen.StartsWith("CSS ", StringComparison.OrdinalIgnoreCase) &&
+            !SkadiAuraSkillCatalog.IsCssClass(currentClass))
+        {
+            return skadiOpen && TryGetOptimizedClassSkillPreset(currentClass, out preset) && preset is not null;
+        }
+
+        if (chosen.StartsWith("AI ", StringComparison.OrdinalIgnoreCase) &&
+            !SkadiAuraSkillCatalog.IsArcanaInvoker(currentClass))
+        {
+            return skadiOpen && TryGetOptimizedClassSkillPreset(currentClass, out preset) && preset is not null;
+        }
+
+        if (string.IsNullOrWhiteSpace(chosen) ||
+            chosen.Equals(SkadiAuraSkillCatalog.PresetAuto, StringComparison.OrdinalIgnoreCase))
+        {
+            return TryGetOptimizedClassSkillPreset(currentClass, out preset) && preset is not null;
+        }
+
+        if (SkadiAuraSkillCatalog.TryResolveNamedPreset(chosen, out var named, out useMode))
+        {
+            if (!string.IsNullOrWhiteSpace(named.Skills))
+            {
+                preset = new SkadiSkillPreset(named.Skills, named.Timeout, named.UseMode);
+                return true;
+            }
+            if (useMode.HasValue)
+                return true;
+        }
+
+        return skadiOpen && TryGetOptimizedClassSkillPreset(currentClass, out preset) && preset is not null;
+    }
+
     private sealed class SkadiAssistControllerAdapter : ISkadiAssistController
     {
         private readonly SkadiAssistEngine _engine;
@@ -131,6 +184,10 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public string UltraPhaseName => _engine.UltraAssist.CurrentPhase.ToString();
         public string UltraRoleName => _engine.UltraAssist.ActiveRole.ToString();
         public int UltraCounter => _engine.UltraAssist.Strategy.CurrentCounter;
+        public string UltraBossName => _engine.UltraAssist.CurrentBossName;
+        public int UltraBossHp => _engine.UltraAssist.CurrentBossHp;
+        public int UltraBossMaxHp => _engine.UltraAssist.CurrentBossMaxHp;
+        public IReadOnlyList<(string Name, int Hp, int MaxHp)> UltraAddStatus => _engine.UltraAssist.CurrentAddStatus;
 
         public void SetMode(string mode)
         {
@@ -144,11 +201,16 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public void UpdateLeaderMap(string leader, string fullMap, string cell, string pad, string leaderClass)
             => _engine.UpdateLeaderMap(leader, fullMap, cell, pad, leaderClass);
 
+        private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
         public void UpdateConfigFromJson(string configJson)
         {
             SkadiAssistConfigPayload? payload = JsonSerializer.Deserialize<SkadiAssistConfigPayload>(
                 configJson,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                CaseInsensitiveJsonOptions);
             if (payload is not null)
                 _engine.UpdateConfig(payload);
         }
@@ -169,10 +231,18 @@ public sealed class SkadiModuleEntry : ISkadiModule
         public Window Window => _window;
         public Control? LeftDockControl => _window.GetEmbeddedLeftDock();
         public Control? RightDockControl => _window.GetEmbeddedRightDock();
+        public string SelectedSkillPreset => _window.SelectedSkillPreset;
+        public bool IsSkillPinnedForLauncher => _window.IsSkillPinnedForLauncher;
+        public event Action<string, bool>? LauncherSkillPreferenceChanged
+        {
+            add => _window.LauncherSkillPreferenceChanged += value;
+            remove => _window.LauncherSkillPreferenceChanged -= value;
+        }
         public string ActiveLeaderUsername => _window.ActiveLeaderUsername;
         public bool HasConfiguredSlots => _window.HasConfiguredSlots;
 
         public void OnDockVisibilityChanged(bool visible) => _window.OnDockVisibilityChanged(visible);
+        public void RestoreStandaloneDocks() => _window.RestoreStandaloneDocks();
         public void RefreshLeaders() => _window.RefreshLeaders();
         public void ForwardLeaderQuestEvents(string leaderName, IReadOnlyList<(string Action, int QuestId)> events)
             => _window.ForwardLeaderQuestEvents(leaderName, events);

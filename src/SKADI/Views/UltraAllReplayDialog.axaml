@@ -1,0 +1,69 @@
+<!-- © 2026 Wstratos & Nguyen Gia Bao. All rights reserved. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MacSkua.Skadi.Views.UltraAllReplayDialog"
+        Title="SKADI Ultra — All Bosses Completed"
+        Width="480"
+        Height="250"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="#0D0E11"
+        Foreground="#E5E7EB">
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0"
+            Background="#111318"
+            BorderBrush="#222631"
+            BorderThickness="0,0,0,1"
+            Padding="18,14">
+      <StackPanel Spacing="3">
+        <TextBlock Text="All Ultra Bosses Completed"
+                   FontSize="15"
+                   FontWeight="SemiBold"
+                   Foreground="#F8FAFC"/>
+        <TextBlock x:Name="SubtitleText"
+                   Text="Daily (4/4) and Weekly (7/7) Ultra quests are already completed."
+                   FontSize="11.5"
+                   Foreground="#94A3B8"
+                   TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="1" Padding="18,16">
+      <TextBlock x:Name="BodyText"
+                 Text="Would you like to replay all 7 Weekly Ultra Bosses (Champion Drakath through Ultra Gramiel)? If you choose No, the squad will remain parked."
+                 FontSize="12.5"
+                 Foreground="#CBD5E1"
+                 TextWrapping="Wrap"
+                 VerticalAlignment="Center"/>
+    </Border>
+
+    <Border Grid.Row="2"
+            Background="#111318"
+            BorderBrush="#222631"
+            BorderThickness="0,1,0,0"
+            Padding="18,12">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <Button Grid.Column="1"
+                Content="No, Stop"
+                Click="NoButton_Click"
+                Background="#181B22"
+                Foreground="#CBD5E1"
+                BorderBrush="#2A303D"
+                BorderThickness="1"
+                CornerRadius="0"
+                Padding="16,7"/>
+        <Button Grid.Column="2"
+                Content="Yes, Replay All Weeklies"
+                Click="YesButton_Click"
+                Background="#C81E3C"
+                Foreground="#FFFFFF"
+                BorderBrush="#E11D48"
+                BorderThickness="1"
+                CornerRadius="0"
+                FontWeight="SemiBold"
+                Padding="16,7"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

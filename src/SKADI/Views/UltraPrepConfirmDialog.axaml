@@ -1,0 +1,111 @@
+<!-- © 2026 Wstratos & Nguyen Gia Bao. All rights reserved. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MacSkua.Skadi.Views.UltraPrepConfirmDialog"
+        Title="SKADI Ultra Prep — Gold Spend Confirmation (0 AC)"
+        Width="640"
+        Height="490"
+        MinWidth="540"
+        MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True"
+        Background="#0D0E11"
+        Foreground="#E5E7EB">
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <Border Grid.Row="0"
+            Background="#111318"
+            BorderBrush="#222631"
+            BorderThickness="0,0,0,1"
+            Padding="18,14">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="3">
+          <TextBlock x:Name="TitleText"
+                     Text="SKADI Ultra Prep"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="#F8FAFC"/>
+          <TextBlock x:Name="SubtitleText"
+                     Text="Gold only (&gt; 30,000,000). Adventure Coins (AC) are strictly blocked."
+                     FontSize="11.5"
+                     Foreground="#94A3B8"
+                     TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Grid.Column="1"
+                Background="#0F1F18"
+                BorderBrush="#1E4A36"
+                BorderThickness="1"
+                CornerRadius="0"
+                Padding="8,3"
+                VerticalAlignment="Top">
+          <TextBlock Text="0 AC GUARD"
+                     FontSize="10.5"
+                     FontWeight="Bold"
+                     LetterSpacing="0.6"
+                     Foreground="#34D399"/>
+        </Border>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1"
+                  Background="#0D0E11"
+                  VerticalScrollBarVisibility="Auto">
+      <StackPanel x:Name="AccountsPanel" Spacing="0"/>
+    </ScrollViewer>
+
+    <Border Grid.Row="2"
+            Background="#111318"
+            BorderBrush="#222631"
+            BorderThickness="0,1,0,1"
+            Padding="18,11">
+      <StackPanel Spacing="7">
+        <CheckBox x:Name="ApproveForgeCheck"
+                  Content="Auto Forge Enhance unlocked slots"
+                  Foreground="#F3F4F6"
+                  FontSize="12"/>
+        <CheckBox x:Name="ApprovePotionsCheck"
+                  Content="Buy combat potions directly with Gold at /alchemyacademy (Shop 2036)"
+                  Foreground="#F3F4F6"
+                  FontSize="12"/>
+        <CheckBox x:Name="RememberSessionCheck"
+                  Content="Remember this choice for remaining bosses in this session"
+                  Foreground="#94A3B8"
+                  FontSize="11.5"/>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="3"
+            Background="#0D0E11"
+            Padding="18,12">
+      <DockPanel LastChildFill="False">
+        <TextBlock x:Name="CountdownText"
+                   DockPanel.Dock="Left"
+                   Text="Auto-skipping in 30s (AFK safe)..."
+                   FontSize="11.5"
+                   Foreground="#94A3B8"
+                   VerticalAlignment="Center"/>
+
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="SkipButton"
+                  Content="Skip &amp; Enter Boss"
+                  Padding="14,7"
+                  CornerRadius="0"
+                  Background="#151820"
+                  Foreground="#E2E8F0"
+                  BorderBrush="#2A2E39"
+                  BorderThickness="1"
+                  Click="OnSkipClick"/>
+          <Button x:Name="ApplyButton"
+                  Content="Apply &amp; Enter Boss"
+                  Padding="16,7"
+                  CornerRadius="0"
+                  Background="#E11D48"
+                  Foreground="#FFFFFF"
+                  BorderThickness="0"
+                  FontWeight="SemiBold"
+                  Click="OnApplyClick"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -102,6 +102,11 @@ public partial class RawTcpRunnerWindow : Window
     private bool _initializing = true;
     private DispatcherTimer? _logFlushTimer;
     private CancellationTokenSource? _startAllCts;
+    private bool _ultraPrepDialogOpen;
+    private readonly Dictionary<string, DateTimeOffset> _ultraPrepBatchFirstSeenUtc = new(StringComparer.OrdinalIgnoreCase);
+    private bool _ultraPrepSessionRemembered;
+    private bool _ultraPrepSessionApproveForge;
+    private bool _ultraPrepSessionApprovePotions;
 
     public bool HasConfiguredSlots => _slots.Count > 0;
 
@@ -188,6 +193,11 @@ public partial class RawTcpRunnerWindow : Window
         return sb.ToString().TrimEnd();
     }
     public SkadiMode ActiveMode => _settings.Mode;
+    public string SelectedSkillPreset => string.IsNullOrWhiteSpace(_settings.DefaultSkillPreset)
+        ? SkadiAuraSkillCatalog.PresetAuto
+        : _settings.DefaultSkillPreset;
+    public bool IsSkillPinnedForLauncher => _settings.PinSkillForLauncherAuto;
+    public event Action<string, bool>? LauncherSkillPreferenceChanged;
     public string? LoadedBotPath => _loadedBotPath;
     public string ActiveLeaderUsername => _settings.Mode == SkadiMode.Assist ? GetFollowTarget() : string.Empty;
 
@@ -209,11 +219,9 @@ public partial class RawTcpRunnerWindow : Window
 
         InitializeComponent();
 
-        string appSupport = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Library", "Application Support", "MacSkua");
+        string appSupport = ClientFileSources.SkuaDIR;
         _logDir = Path.Combine(appSupport, "raw_tcp_logs");
-        _scriptsDir = Path.Combine(appSupport, "Scripts");
+        _scriptsDir = ClientFileSources.SkuaScriptsDIR;
         Directory.CreateDirectory(_logDir);
         _sessionLogPath = Path.Combine(_logDir, $"skadi_session_{DateTime.Now:yyyyMMdd_HHmmss}.log");
         try
@@ -239,7 +247,7 @@ public partial class RawTcpRunnerWindow : Window
             FallbackServerNames.Select(n => new ServerChoice(n, n)).ToList(),
             string.IsNullOrWhiteSpace(_settings.Server) ? AutoServerName : _settings.Server);
         ParkModeCombo.ItemsSource = Enum.GetValues<SkadiParkMode>();
-        UltraBossCombo.ItemsSource = Enum.GetValues<SkadiUltraBoss>();
+        UltraBossCombo.ItemsSource = SkadiUltraAllCoordinator.DropdownBosses;
         UltraRoleCombo.ItemsSource = Enum.GetValues<SkadiUltraRole>();
         ClassOverrideBox.ItemsSource = SkadiAuraSkillCatalog.GetAllClassNames();
         ClassOverrideBox.ItemFilter = SkadiAuraSkillCatalog.MatchesClassQuery;
@@ -274,6 +282,7 @@ public partial class RawTcpRunnerWindow : Window
             await RefreshServersAsync();
         };
         Activated += (_, _) => LoadSavedAccounts();
+        SkadiUltraPrepCoordinator.TouchUiHeartbeat();
         _logFlushTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _logFlushTimer.Tick += (_, _) =>
         {
@@ -288,26 +297,69 @@ public partial class RawTcpRunnerWindow : Window
                     {
                         try { _sessionLogWriter?.Flush(); } catch { }
                     }
+                    SkadiUltraPrepCoordinator.TouchUiHeartbeat();
+                }
+
+                if (_logFlushTickCount % 4 == 0)
+                {
+                    PollPendingUltraPrepPopup();
+                    PollUltraAllOrchestrator();
                 }
             }
             catch { }
         };
         _logFlushTimer.Start();
+        Closing += (_, e) =>
+        {
+            if (!_allowWindowClose)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
         Closed += (_, _) => CleanupResources();
+    }
+
+    private bool _allowWindowClose;
+
+    private static void DetachFromParent(Control control)
+    {
+        if (control.Parent is Panel panel)
+            panel.Children.Remove(control);
+        else if (control.Parent is Decorator decorator && ReferenceEquals(decorator.Child, control))
+            decorator.Child = null;
+        else if (control.Parent is ContentControl cc && ReferenceEquals(cc.Content, control))
+            cc.Content = null;
     }
 
     public Control GetEmbeddedLeftDock()
     {
-        if (LeftDockPanel.Parent == StandaloneRootGrid)
-            StandaloneRootGrid.Children.Remove(LeftDockPanel);
+        if (ReferenceEquals(LeftDockPanel.Parent, StandaloneRootGrid))
+            DetachFromParent(LeftDockPanel);
         return LeftDockPanel;
     }
 
     public Control GetEmbeddedRightDock()
     {
-        if (RightDockPanel.Parent == StandaloneRootGrid)
-            StandaloneRootGrid.Children.Remove(RightDockPanel);
+        if (ReferenceEquals(RightDockPanel.Parent, StandaloneRootGrid))
+            DetachFromParent(RightDockPanel);
         return RightDockPanel;
+    }
+
+    public void RestoreStandaloneDocks()
+    {
+        if (!ReferenceEquals(LeftDockPanel.Parent, StandaloneRootGrid))
+        {
+            DetachFromParent(LeftDockPanel);
+            Grid.SetColumn(LeftDockPanel, 0);
+            StandaloneRootGrid.Children.Add(LeftDockPanel);
+        }
+        if (!ReferenceEquals(RightDockPanel.Parent, StandaloneRootGrid))
+        {
+            DetachFromParent(RightDockPanel);
+            Grid.SetColumn(RightDockPanel, 1);
+            StandaloneRootGrid.Children.Add(RightDockPanel);
+        }
     }
 
     public async void OnDockVisibilityChanged(bool visible)
@@ -315,13 +367,18 @@ public partial class RawTcpRunnerWindow : Window
         if (!visible)
             return;
 
-        LoadSavedAccounts();
-        RefreshLeaders();
-        await RefreshServersAsync();
+        try
+        {
+            LoadSavedAccounts();
+            RefreshLeaders();
+            await RefreshServersAsync();
+        }
+        catch { }
     }
 
     public void ShutdownAndClose()
     {
+        _allowWindowClose = true;
         CleanupResources();
         try
         {
@@ -338,7 +395,7 @@ public partial class RawTcpRunnerWindow : Window
         _disposed = true;
 
         _logFlushTimer?.Stop();
-        _settings.Save();
+        SkadiUltraPrepCoordinator.ClearUiHeartbeat();
         ShutdownAllBackends();
 #if !IS_WINDOWS
         foreach (RawTcpSlotItem s in _slots)
@@ -351,6 +408,335 @@ public partial class RawTcpRunnerWindow : Window
             _sessionLogWriter = null;
         }
         catch { }
+    }
+
+    private void PollPendingUltraPrepPopup()
+    {
+        if (_disposed || _ultraPrepDialogOpen)
+            return;
+
+        IReadOnlyDictionary<string, List<UltraPrepAccountRequest>> batches = SkadiUltraPrepCoordinator.ReadPendingBatches();
+        if (batches.Count == 0)
+            return;
+
+        int onlineSlots = Math.Max(1, _slots.Count(s => s.BackendConnected && s.LastLoggedIn));
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        foreach (var kv in batches)
+        {
+            string batchKey = kv.Key;
+            List<UltraPrepAccountRequest> reqs = kv.Value;
+            if (reqs.Count == 0)
+                continue;
+
+            if (!_ultraPrepBatchFirstSeenUtc.TryGetValue(batchKey, out DateTimeOffset firstSeen))
+            {
+                firstSeen = now;
+                _ultraPrepBatchFirstSeenUtc[batchKey] = firstSeen;
+            }
+
+            int targetCount = Math.Min(onlineSlots, Math.Max(1, reqs[0].ExpectedSquadSize));
+            bool readyToDisplay = reqs.Count >= targetCount || (now - firstSeen).TotalSeconds >= 1.8;
+            if (!readyToDisplay)
+                continue;
+
+            _ultraPrepBatchFirstSeenUtc.Remove(batchKey);
+
+            if (_ultraPrepSessionRemembered)
+            {
+                var remembered = new UltraPrepDecision(
+                    BatchKey: batchKey,
+                    ApproveForge: _ultraPrepSessionApproveForge,
+                    ApprovePotions: _ultraPrepSessionApprovePotions,
+                    RememberForSession: true,
+                    DecidedUtcMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                SkadiUltraPrepCoordinator.PublishDecision(remembered);
+                AppendGlobalLog($"[SKADI:UltraPrep] Applied remembered session choice (Forge={remembered.ApproveForge}, Potions={remembered.ApprovePotions}) for {reqs.Count} acc(s).");
+                return;
+            }
+
+            _ = ShowUltraPrepDialogAsync(batchKey, reqs);
+            return;
+        }
+    }
+
+    private async Task ShowUltraPrepDialogAsync(string batchKey, List<UltraPrepAccountRequest> requests)
+    {
+        _ultraPrepDialogOpen = true;
+        try
+        {
+            var dialog = new UltraPrepConfirmDialog(batchKey, requests);
+            Window? owner = TopLevel.GetTopLevel(this) as Window;
+            if (owner is null || !owner.IsVisible)
+            {
+                if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop &&
+                    desktop.MainWindow is { IsVisible: true } mainWin)
+                {
+                    owner = mainWin;
+                }
+            }
+
+            UltraPrepDecision? decision;
+            if (owner is not null && owner.IsVisible)
+            {
+                decision = await dialog.ShowDialog<UltraPrepDecision?>(owner);
+            }
+            else
+            {
+                var tcs = new TaskCompletionSource<UltraPrepDecision?>();
+                dialog.Closed += (_, _) => tcs.TrySetResult(dialog.Result);
+                dialog.Show();
+                decision = await tcs.Task;
+            }
+
+            UltraPrepDecision finalDecision = decision ?? UltraPrepDecision.Skip(batchKey);
+            if (finalDecision.RememberForSession)
+            {
+                _ultraPrepSessionRemembered = true;
+                _ultraPrepSessionApproveForge = finalDecision.ApproveForge;
+                _ultraPrepSessionApprovePotions = finalDecision.ApprovePotions;
+            }
+
+            SkadiUltraPrepCoordinator.PublishDecision(finalDecision);
+            AppendGlobalLog($"[SKADI:UltraPrep] Squad decision: Forge={finalDecision.ApproveForge}, Potions={finalDecision.ApprovePotions} (Remember={finalDecision.RememberForSession}).");
+        }
+        catch (Exception ex)
+        {
+            SkadiUltraPrepCoordinator.PublishDecision(UltraPrepDecision.Skip(batchKey));
+            AppendGlobalLog($"[SKADI:UltraPrep] Dialog error (defaulted to Skip): {ex.Message}");
+        }
+        finally
+        {
+            _ultraPrepDialogOpen = false;
+        }
+    }
+
+    private enum UltraAllPhase
+    {
+        Idle,
+        Scanning,
+        Running,
+        AwaitingReplayPrompt,
+        Done
+    }
+
+    private UltraAllPhase _ultraAllPhase = UltraAllPhase.Idle;
+    private string _ultraAllSessionId = string.Empty;
+    private DateTimeOffset _ultraAllScanStartedUtc = DateTimeOffset.MinValue;
+    private List<SkadiUltraBoss> _ultraAllQueue = new();
+    private int _ultraAllQueueIndex;
+    private bool _ultraAllIsReplay;
+    private bool _ultraAllReplayDialogOpen;
+
+    private void ResetUltraAllOrchestrator()
+    {
+        if (!string.IsNullOrWhiteSpace(_ultraAllSessionId))
+            SkadiUltraAllCoordinator.CleanupSession(_ultraAllSessionId);
+        _ultraAllSessionId = string.Empty;
+        _ultraAllPhase = UltraAllPhase.Idle;
+        _ultraAllQueue.Clear();
+        _ultraAllQueueIndex = 0;
+        _ultraAllIsReplay = false;
+        _ultraAllScanStartedUtc = DateTimeOffset.MinValue;
+    }
+
+    private SkadiUltraSettings BuildEffectiveUltraSettings()
+    {
+        if (_settings.Ultra.Boss != SkadiUltraBoss.ALL)
+            return _settings.Ultra;
+
+        SkadiUltraBoss effectiveBoss = (_ultraAllPhase == UltraAllPhase.Running &&
+                                        _ultraAllQueueIndex >= 0 &&
+                                        _ultraAllQueueIndex < _ultraAllQueue.Count)
+            ? _ultraAllQueue[_ultraAllQueueIndex]
+            : SkadiUltraBoss.ALL;
+
+        string sessionId = _ultraAllPhase is UltraAllPhase.Scanning or UltraAllPhase.Running
+            ? _ultraAllSessionId
+            : string.Empty;
+
+        return new SkadiUltraSettings
+        {
+            Boss = effectiveBoss,
+            RoomNumber = _settings.Ultra.RoomNumber,
+            AutoAcceptQuest = _settings.Ultra.AutoAcceptQuest,
+            AutoBoostAndEnhance = _settings.Ultra.AutoBoostAndEnhance,
+            AutoSpendGoldThreshold = _settings.Ultra.AutoSpendGoldThreshold,
+            AllowUltraPrepPopup = _settings.Ultra.AllowUltraPrepPopup,
+            DefaultRole = _settings.Ultra.DefaultRole,
+            ExpectedSquadSize = _settings.Ultra.ExpectedSquadSize,
+            AllQueueSessionId = sessionId,
+            IsAllReplayMode = _ultraAllIsReplay
+        };
+    }
+
+    private void PollUltraAllOrchestrator()
+    {
+        if (_disposed)
+            return;
+
+        bool allModeActive = _settings.Mode == SkadiMode.Assist &&
+                             _settings.AssistPreset == SkadiAssistPreset.Ultra &&
+                             _settings.Ultra.Boss == SkadiUltraBoss.ALL;
+        if (!allModeActive)
+        {
+            if (_ultraAllPhase != UltraAllPhase.Idle)
+                ResetUltraAllOrchestrator();
+            return;
+        }
+
+        int onlineLoggedIn = _slots.Count(s => s.BackendConnected && s.LastLoggedIn && !s.ScriptRunning);
+        if (onlineLoggedIn <= 0)
+        {
+            if (_ultraAllPhase != UltraAllPhase.Idle)
+                ResetUltraAllOrchestrator();
+            return;
+        }
+
+        switch (_ultraAllPhase)
+        {
+            case UltraAllPhase.Idle:
+            {
+                _ultraAllSessionId = SkadiUltraAllCoordinator.CreateSessionId();
+                _ultraAllScanStartedUtc = DateTimeOffset.UtcNow;
+                _ultraAllQueue.Clear();
+                _ultraAllQueueIndex = 0;
+                _ultraAllIsReplay = false;
+                _ultraAllPhase = UltraAllPhase.Scanning;
+                AppendGlobalLog($"[SKADI:UltraAll] Scanning Daily (4) & Weekly (7) Ultra quests across {onlineLoggedIn} account(s)...");
+                _ = PushConfigToAllOnlineSlotsAsync();
+                break;
+            }
+
+            case UltraAllPhase.Scanning:
+            {
+                Dictionary<string, HashSet<int>> scans = SkadiUltraAllCoordinator.ReadQuestScans(_ultraAllSessionId);
+                double elapsedSec = (DateTimeOffset.UtcNow - _ultraAllScanStartedUtc).TotalSeconds;
+                bool ready = scans.Count >= onlineLoggedIn ||
+                             (scans.Count > 0 && elapsedSec >= 4.0) ||
+                             elapsedSec >= 7.0;
+                if (!ready)
+                    return;
+
+                UltraAllPlan plan = SkadiUltraAllCoordinator.BuildQueueFromScans(scans);
+                if (plan.AllCompleted)
+                {
+                    _ultraAllPhase = UltraAllPhase.AwaitingReplayPrompt;
+                    AppendGlobalLog("[SKADI:UltraAll] All Daily (4/4) and Weekly (7/7) Ultra quests are already completed.");
+                    _ = PushConfigToAllOnlineSlotsAsync();
+                    _ = ShowUltraAllReplayDialogAsync("All Daily (4/4) and Weekly (7/7) Ultra quests are already completed.");
+                }
+                else
+                {
+                    _ultraAllQueue = plan.FullQueue.ToList();
+                    _ultraAllQueueIndex = 0;
+                    _ultraAllIsReplay = false;
+                    _ultraAllPhase = UltraAllPhase.Running;
+                    AppendGlobalLog(
+                        $"[SKADI:UltraAll] Queue ready ({plan.PendingDailies.Count} Daily + {plan.PendingWeeklies.Count} Weekly): " +
+                        string.Join(" -> ", _ultraAllQueue));
+                    _ = PushConfigToAllOnlineSlotsAsync();
+                }
+                break;
+            }
+
+            case UltraAllPhase.Running:
+            {
+                if (_ultraAllQueueIndex < 0 || _ultraAllQueueIndex >= _ultraAllQueue.Count)
+                {
+                    _ultraAllPhase = UltraAllPhase.Done;
+                    return;
+                }
+
+                SkadiUltraBoss currentBoss = _ultraAllQueue[_ultraAllQueueIndex];
+                int finishedCount = SkadiUltraAllCoordinator.CountFinishedForBoss(_ultraAllSessionId, currentBoss);
+                if (finishedCount < onlineLoggedIn)
+                    return;
+
+                _ultraAllQueueIndex++;
+                if (_ultraAllQueueIndex < _ultraAllQueue.Count)
+                {
+                    SkadiUltraBoss nextBoss = _ultraAllQueue[_ultraAllQueueIndex];
+                    AppendGlobalLog($"[SKADI:UltraAll] Completed {currentBoss} -> advancing to {nextBoss} ({_ultraAllQueueIndex + 1}/{_ultraAllQueue.Count})...");
+                    _ = PushConfigToAllOnlineSlotsAsync();
+                }
+                else if (!_ultraAllIsReplay)
+                {
+                    _ultraAllPhase = UltraAllPhase.AwaitingReplayPrompt;
+                    AppendGlobalLog("[SKADI:UltraAll] Finished all pending Daily & Weekly Ultra bosses!");
+                    _ = PushConfigToAllOnlineSlotsAsync();
+                    _ = ShowUltraAllReplayDialogAsync("All Daily and Weekly Ultra bosses have now been completed.");
+                }
+                else
+                {
+                    _ultraAllPhase = UltraAllPhase.Done;
+                    AppendGlobalLog("[SKADI:UltraAll] Weekly replay queue completed (7/7) — squad parked safely.");
+                    _ = PushConfigToAllOnlineSlotsAsync();
+                }
+                break;
+            }
+        }
+    }
+
+    private async Task ShowUltraAllReplayDialogAsync(string subtitle)
+    {
+        if (_ultraAllReplayDialogOpen)
+            return;
+        _ultraAllReplayDialogOpen = true;
+        try
+        {
+            var dialog = new UltraAllReplayDialog(subtitle);
+            Window? owner = TopLevel.GetTopLevel(this) as Window;
+            if (owner is null || !owner.IsVisible)
+            {
+                if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop &&
+                    desktop.MainWindow is { IsVisible: true } mainWin)
+                {
+                    owner = mainWin;
+                }
+            }
+
+            bool replay = false;
+            if (owner is not null && owner.IsVisible)
+            {
+                replay = await dialog.ShowDialog<bool>(owner);
+            }
+            else
+            {
+                var tcs = new TaskCompletionSource<bool>();
+                dialog.Closed += (_, _) => tcs.TrySetResult(dialog.Result);
+                dialog.Show();
+                replay = await tcs.Task;
+            }
+
+            if (replay && _settings.Ultra.Boss == SkadiUltraBoss.ALL)
+            {
+                if (!string.IsNullOrWhiteSpace(_ultraAllSessionId))
+                    SkadiUltraAllCoordinator.CleanupSession(_ultraAllSessionId);
+                _ultraAllSessionId = SkadiUltraAllCoordinator.CreateSessionId();
+                _ultraAllQueue = SkadiUltraAllCoordinator.BuildWeeklyReplayQueue().ToList();
+                _ultraAllQueueIndex = 0;
+                _ultraAllIsReplay = true;
+                _ultraAllPhase = UltraAllPhase.Running;
+                AppendGlobalLog($"[SKADI:UltraAll] Weekly replay approved — running all 7 Weekly Ultras: {string.Join(" -> ", _ultraAllQueue)}");
+                _ = PushConfigToAllOnlineSlotsAsync();
+            }
+            else
+            {
+                _ultraAllPhase = UltraAllPhase.Done;
+                AppendGlobalLog("[SKADI:UltraAll] Replay declined — squad remains parked.");
+                _ = PushConfigToAllOnlineSlotsAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _ultraAllPhase = UltraAllPhase.Done;
+            AppendGlobalLog($"[SKADI:UltraAll] Replay prompt error (staying parked): {ex.Message}");
+        }
+        finally
+        {
+            _ultraAllReplayDialogOpen = false;
+        }
     }
 
     private void ModeBot_Click(object? sender, RoutedEventArgs e) => ApplyModeUi(SkadiMode.Bot, pushToBackends: true);
@@ -401,6 +787,35 @@ public partial class RawTcpRunnerWindow : Window
         AlwaysGotoCheck.IsEnabled = !isUltra;
         PassiveAttackCheck.IsEnabled = !isUltra;
         AntiCounterCheck.IsEnabled = !isUltra;
+        HealThresholdSlider.IsEnabled = !isUltra;
+
+        bool prevInit = _initializing;
+        _initializing = true;
+        try
+        {
+            AutoBoostGearCheck.IsChecked = isUltra ? true : _settings.Maid.AutoEquipBoostGear;
+            AutoBoostGearCheck.IsEnabled = !isUltra;
+        }
+        finally
+        {
+            _initializing = prevInit;
+        }
+
+        if (isUltra)
+        {
+            HealThresholdText.Text = "Auto";
+            ToolTip.SetTip(HealThresholdSlider, "Locked in Ultra mode: SKADI manages per-role heal thresholds automatically (LOO 80%, AP 70%, LR 75%, OFF on Dage).");
+            ToolTip.SetTip(AutoBoostGearCheck, "Locked ON in Ultra mode: SKADI equips owned Boost Gear (Weapon/Armor/Pet) before Ultra combat.");
+        }
+        else
+        {
+            int pct = Math.Clamp(_settings.Maid.SmartHealThresholdPercent, 15, 95);
+            HealThresholdText.Text = $"{pct}%";
+            ToolTip.SetTip(HealThresholdSlider, null);
+            ToolTip.SetTip(AutoBoostGearCheck, "Auto-equip owned boost gear in Assist mode");
+            if (UltraBossHpPanel is not null)
+                UltraBossHpPanel.IsVisible = false;
+        }
 
         RefreshUltraRoleAssignments();
 
@@ -423,7 +838,12 @@ public partial class RawTcpRunnerWindow : Window
             return;
 
         if (UltraBossCombo.SelectedItem is SkadiUltraBoss boss)
+        {
+            bool bossSelectionChanged = _settings.Ultra.Boss != boss;
             _settings.Ultra.Boss = boss;
+            if (bossSelectionChanged)
+                ResetUltraAllOrchestrator();
+        }
         if (UltraRoleCombo.SelectedItem is SkadiUltraRole defaultRole)
             _settings.Ultra.DefaultRole = defaultRole;
         if (int.TryParse((UltraRoomBox.Text ?? string.Empty).Trim(), out int roomNum) && roomNum > 0)
@@ -431,6 +851,7 @@ public partial class RawTcpRunnerWindow : Window
         else
             UltraRoomBox.Text = _settings.Ultra.RoomNumber.ToString();
         _settings.Ultra.AutoAcceptQuest = UltraAutoQuestCheck.IsChecked != false;
+        _settings.Ultra.AutoBoostAndEnhance = UltraAutoGearCheck.IsChecked != false;
 
         RefreshUltraRoleAssignments();
         _settings.Save();
@@ -521,6 +942,7 @@ public partial class RawTcpRunnerWindow : Window
     {
         ClassOverrideBox.Text = _settings.DefaultClassOverride ?? string.Empty;
         RefreshSkillChoicesForClass(_settings.DefaultClassOverride);
+        UpdatePinSkillButtonUi();
         CopyWalkCheck.IsChecked = _settings.Follow.CopyWalk;
         PassiveAttackCheck.IsChecked = _settings.Follow.PassiveAttack;
         AlwaysGotoCheck.IsChecked = _settings.Follow.AlwaysGoto;
@@ -549,6 +971,7 @@ public partial class RawTcpRunnerWindow : Window
         UltraRoleCombo.SelectedItem = _settings.Ultra.DefaultRole;
         UltraRoomBox.Text = _settings.Ultra.RoomNumber.ToString();
         UltraAutoQuestCheck.IsChecked = _settings.Ultra.AutoAcceptQuest;
+        UltraAutoGearCheck.IsChecked = _settings.Ultra.AutoBoostAndEnhance;
     }
 
     private void InlineSetting_Changed(object? sender, RoutedEventArgs e) => SaveAndPushInlineSettings();
@@ -573,7 +996,8 @@ public partial class RawTcpRunnerWindow : Window
         _settings.Maid.LeaderChatCommands = LeaderChatCheck.IsChecked == true;
         _settings.Maid.AutoClassFromCbo = AutoClassCboCheck.IsChecked == true;
         _settings.Maid.AutoSelectBestClass = AutoBestClassCheck.IsChecked == true;
-        _settings.Maid.AutoEquipBoostGear = AutoBoostGearCheck.IsChecked == true;
+        if (AutoBoostGearCheck.IsEnabled)
+            _settings.Maid.AutoEquipBoostGear = AutoBoostGearCheck.IsChecked == true;
 
         _settings.LootQuest.QuestSync = QuestSyncCheck.IsChecked == true;
         _settings.LootQuest.AcceptACDrops = AcceptACDropsCheck.IsChecked == true;
@@ -711,9 +1135,45 @@ public partial class RawTcpRunnerWindow : Window
             return;
 
         _settings.DefaultSkillPreset = cleaned;
+        if (_settings.PinSkillForLauncherAuto)
+            _settings.PinnedLauncherSkillPreset = cleaned;
         _settings.Save();
         _ = PushConfigToAllOnlineSlotsAsync();
+        LauncherSkillPreferenceChanged?.Invoke(cleaned, _settings.PinSkillForLauncherAuto);
         AppendGlobalLog($"[Skill] Squad skill set -> '{cleaned}'.");
+    }
+
+    private void PinSkill_Click(object? sender, RoutedEventArgs e)
+    {
+        string chosen = SelectedSkillPreset;
+        _settings.PinSkillForLauncherAuto = !_settings.PinSkillForLauncherAuto;
+        _settings.PinnedLauncherSkillPreset = _settings.PinSkillForLauncherAuto ? chosen : string.Empty;
+        _settings.Save();
+        UpdatePinSkillButtonUi();
+        LauncherSkillPreferenceChanged?.Invoke(chosen, _settings.PinSkillForLauncherAuto);
+        AppendGlobalLog(_settings.PinSkillForLauncherAuto
+            ? $"[Skill] Launcher Auto pinned to SKADI combo '{chosen}' (active even when SKADI is closed)."
+            : "[Skill] Launcher Auto SKADI combo pin cleared.");
+    }
+
+    private void UpdatePinSkillButtonUi()
+    {
+        if (PinSkillButton is null || PinSkillText is null)
+            return;
+
+        bool pinned = _settings.PinSkillForLauncherAuto;
+        PinSkillButton.Background = pinned
+            ? new SolidColorBrush(Color.Parse("#1F6F43"))
+            : new SolidColorBrush(Color.Parse("#1E222B"));
+        PinSkillButton.BorderBrush = pinned
+            ? new SolidColorBrush(Color.Parse("#2EA063"))
+            : new SolidColorBrush(Color.Parse("#2C323E"));
+        PinSkillText.Foreground = pinned
+            ? new SolidColorBrush(Color.Parse("#ECFFF4"))
+            : new SolidColorBrush(Color.Parse("#B0B8C8"));
+        ToolTip.SetTip(PinSkillButton, pinned
+            ? $"Pinned '{SelectedSkillPreset}' for Launcher Auto (click to unset)"
+            : "Set: keep this SKADI skill combo active for Launcher Auto even when SKADI is closed");
     }
 
     private void ToggleManual_Click(object? sender, RoutedEventArgs e)
@@ -805,10 +1265,15 @@ public partial class RawTcpRunnerWindow : Window
         UpdateSquadCounters();
     }
 
+    private int _refreshingServersFlag;
+
     private async void RefreshServers_Click(object? sender, RoutedEventArgs e) => await RefreshServersAsync();
 
     private async Task RefreshServersAsync()
     {
+        if (Interlocked.Exchange(ref _refreshingServersFlag, 1) == 1)
+            return;
+
         string current = GetSelectedServerName();
         try
         {
@@ -834,6 +1299,10 @@ public partial class RawTcpRunnerWindow : Window
         catch (Exception ex)
         {
             AppendGlobalLog($"[Servers] Fallback list ({ex.Message})");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _refreshingServersFlag, 0);
         }
     }
 
@@ -1502,7 +1971,7 @@ public partial class RawTcpRunnerWindow : Window
             Follow = _settings.Follow,
             Maid = _settings.Maid,
             LootQuest = _settings.LootQuest,
-            Ultra = _settings.Ultra
+            Ultra = BuildEffectiveUltraSettings()
         };
     }
 
@@ -1679,11 +2148,18 @@ public partial class RawTcpRunnerWindow : Window
             ProcessStartInfo psi = new()
             {
                 FileName = exePath,
-                Arguments = $"--mac-tab --raw-tcp --tab-ctrl-port {port} --host-pid {Environment.ProcessId}",
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WorkingDirectory = Path.GetDirectoryName(exePath) ?? AppContext.BaseDirectory
             };
+            if (exePath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
+                psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "MacSkua.dll"));
+            psi.ArgumentList.Add("--mac-tab");
+            psi.ArgumentList.Add("--raw-tcp");
+            psi.ArgumentList.Add("--tab-ctrl-port");
+            psi.ArgumentList.Add(port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            psi.ArgumentList.Add("--host-pid");
+            psi.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             psi.Environment["DOTNET_GCConserveMemory"] = "5";
 
             Process? proc = Process.Start(psi);
@@ -1913,17 +2389,47 @@ public partial class RawTcpRunnerWindow : Window
                 bool loggedIn = !r.TryGetProperty("loggedIn", out var li) || li.GetBoolean();
                 string cls = r.TryGetProperty("className", out var cl) ? (cl.GetString() ?? "") : "";
                 string ultraPhase = r.TryGetProperty("ultraPhase", out var up) ? (up.GetString() ?? "") : "";
+                string ultraBossName = r.TryGetProperty("ultraBossName", out var ubn) ? (ubn.GetString() ?? "") : "";
+                int ultraBossHp = r.TryGetProperty("ultraBossHp", out var ubh) ? ubh.GetInt32() : 0;
+                int ultraBossMaxHp = r.TryGetProperty("ultraBossMaxHp", out var ubm) ? ubm.GetInt32() : 0;
+                List<(string Name, int Hp, int MaxHp)>? ultraAdds = null;
+                if (r.TryGetProperty("ultraAdds", out var uae) && uae.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement addEl in uae.EnumerateArray())
+                    {
+                        string aName = addEl.TryGetProperty("name", out var an) ? (an.GetString() ?? "") : "";
+                        int aHp = addEl.TryGetProperty("hp", out var ah) ? ah.GetInt32() : 0;
+                        int aMax = addEl.TryGetProperty("maxHp", out var am) ? am.GetInt32() : 0;
+                        if (!string.IsNullOrWhiteSpace(aName) && aMax > 0)
+                        {
+                            ultraAdds ??= new List<(string, int, int)>(3);
+                            ultraAdds.Add((aName, aHp, aMax));
+                        }
+                    }
+                }
                 double gcMb = r.TryGetProperty("gcMb", out var gc) ? gc.GetDouble() : 0;
 
                 if (r.TryGetProperty("questEvents", out var qeEl) && qeEl.ValueKind == JsonValueKind.Array)
                 {
+                    List<(string Action, int QuestId)>? drainedQuests = null;
                     foreach (JsonElement qev in qeEl.EnumerateArray())
                     {
                         string qAct = qev.TryGetProperty("action", out var qa) ? (qa.GetString() ?? "") : "";
-                        int qId = qev.TryGetProperty("questId", out var qi) ? qi.GetInt32() : 0;
+                        int qId = 0;
+                        if (qev.TryGetProperty("id", out var idEl) && idEl.TryGetInt32(out int parsedId))
+                            qId = parsedId;
+                        else if (qev.TryGetProperty("questId", out var qi) && qi.TryGetInt32(out int parsedQid))
+                            qId = parsedQid;
                         if (!string.IsNullOrWhiteSpace(qAct) && qId > 0)
+                        {
                             RecordSlotTelemetryEvent(slot.Username, "Quest", $"{qAct} quest #{qId}");
+                            drainedQuests ??= new List<(string Action, int QuestId)>();
+                            drainedQuests.Add((qAct, qId));
+                        }
                     }
+
+                    if (drainedQuests is { Count: > 0 })
+                        ForwardLeaderQuestEvents(slot.Username, drainedQuests);
                 }
 
                 if (!string.IsNullOrWhiteSpace(fullMap))
@@ -2008,6 +2514,7 @@ public partial class RawTcpRunnerWindow : Window
 
                     double totalGc = _slots.Where(s => s.IsRunning).Sum(s => s.GcMb);
                     HostTelemetryText.Text = $"TCP · {totalGc:F0} MB";
+                    UpdateUltraBossHpUi(ultraBossName, ultraBossHp, ultraBossMaxHp, ultraAdds);
                     UpdateBotProgressSummary();
                 });
             }
@@ -2041,6 +2548,79 @@ public partial class RawTcpRunnerWindow : Window
             }
             catch { }
         }
+    }
+
+    private static string FormatCompactHp(int value)
+    {
+        if (value >= 1_000_000)
+            return $"{value / 1_000_000.0:0.00}M";
+        if (value >= 1_000)
+            return $"{value / 1_000.0:0.0}k";
+        return value.ToString();
+    }
+
+    private void UpdateUltraBossHpUi(
+        string bossName,
+        int bossHp,
+        int bossMaxHp,
+        IReadOnlyList<(string Name, int Hp, int MaxHp)>? adds)
+    {
+        if (UltraBossHpPanel is null)
+            return;
+
+        bool isUltra = _settings.Mode == SkadiMode.Assist && _settings.AssistPreset == SkadiAssistPreset.Ultra;
+        if (!isUltra)
+        {
+            UltraBossHpPanel.IsVisible = false;
+            return;
+        }
+
+        if (bossMaxHp > 0)
+        {
+            double pct = Math.Clamp(bossHp * 100.0 / bossMaxHp, 0.0, 100.0);
+            UltraBossHpPanel.IsVisible = true;
+            if (UltraBossNameText is not null)
+                UltraBossNameText.Text = string.IsNullOrWhiteSpace(bossName) ? _settings.Ultra.Boss.ToString() : bossName;
+            if (UltraBossPctText is not null)
+                UltraBossPctText.Text = $"{(int)Math.Round(pct)}%";
+            if (UltraBossHpBar is not null)
+                UltraBossHpBar.Value = pct;
+            if (UltraBossHpDetailText is not null)
+                UltraBossHpDetailText.Text = $"{FormatCompactHp(Math.Max(0, bossHp))} / {FormatCompactHp(bossMaxHp)} HP";
+
+            UpdateUltraAddRow(UltraAdd0Panel, UltraAdd0NameText, UltraAdd0PctText, UltraAdd0HpBar, adds is { Count: > 0 } ? adds[0] : null);
+            UpdateUltraAddRow(UltraAdd1Panel, UltraAdd1NameText, UltraAdd1PctText, UltraAdd1HpBar, adds is { Count: > 1 } ? adds[1] : null);
+            UpdateUltraAddRow(UltraAdd2Panel, UltraAdd2NameText, UltraAdd2PctText, UltraAdd2HpBar, adds is { Count: > 2 } ? adds[2] : null);
+        }
+        else if (!_slots.Any(s => s.IsRunning))
+        {
+            UltraBossHpPanel.IsVisible = false;
+        }
+    }
+
+    private static void UpdateUltraAddRow(
+        StackPanel? panel,
+        TextBlock? nameText,
+        TextBlock? pctText,
+        ProgressBar? hpBar,
+        (string Name, int Hp, int MaxHp)? add)
+    {
+        if (panel is null)
+            return;
+        if (add is null || add.Value.MaxHp <= 0)
+        {
+            panel.IsVisible = false;
+            return;
+        }
+
+        double pct = Math.Clamp(add.Value.Hp * 100.0 / add.Value.MaxHp, 0.0, 100.0);
+        panel.IsVisible = true;
+        if (nameText is not null)
+            nameText.Text = add.Value.Name;
+        if (pctText is not null)
+            pctText.Text = add.Value.Hp > 0 ? $"{FormatCompactHp(add.Value.Hp)} ({(int)Math.Round(pct)}%)" : "DEAD";
+        if (hpBar is not null)
+            hpBar.Value = pct;
     }
 
     private async void LoadBot_Click(object? sender, RoutedEventArgs e)

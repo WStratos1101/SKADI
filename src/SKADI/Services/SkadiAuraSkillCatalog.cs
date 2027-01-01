@@ -99,11 +99,18 @@ public static class SkadiAuraSkillCatalog
         SkillUseMode.UseIfAvailable,
         100);
 
+    private static readonly AuraSkillPreset StoneCrusherSupportPreset = new(
+        "3 | 2 | 4 | 1",
+        SkillUseMode.UseIfAvailable,
+        100);
+
     private static readonly Dictionary<string, AuraSkillPreset> VerifiedAuraClassDefaults = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Arcana Invoker"] = AiOptimizedPreset,
         ["Chrono ShadowSlayer"] = CssMaxDamagePreset,
         ["Chrono ShadowHunter"] = CssMaxDamagePreset,
+        ["StoneCrusher"] = StoneCrusherSupportPreset,
+        ["Infinity Titan"] = StoneCrusherSupportPreset,
     };
 
     private static readonly object CatalogLock = new();

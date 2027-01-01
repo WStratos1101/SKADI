@@ -11,7 +11,7 @@ namespace MacSkua.Skadi.Services;
 public sealed class UltraSpeakerStrategy : IUltraBossStrategy
 {
     public const int SpeakerWeeklyQuestId = 9173;
-    public static readonly (int X, int Y) SpeakerInPos = (200, 380);
+    public static readonly (int X, int Y) SpeakerInPos = (360, 380);
     public static readonly (int X, int Y) SpeakerOutPos = (50, 490);
 
     private static readonly SkadiUltraRole[] StandardRoleOrder =
@@ -25,7 +25,14 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
     private readonly object _lock = new();
     private int _speakerCounter;
     private int _tauntTurn;
+    private int _truthTurn;
+    private string _lastAssignedTauntClass = string.Empty;
     private bool _bossWasDamaged;
+
+    public string LastAssignedTauntClass
+    {
+        get { lock (_lock) { return _lastAssignedTauntClass; } }
+    }
 
     public SkadiUltraBoss Boss => SkadiUltraBoss.UltraSpeaker;
     public string MapName => "ultraspeaker";
@@ -49,7 +56,7 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
 
     public bool RequiresEnrageScroll(SkadiUltraRole role)
     {
-        return role is SkadiUltraRole.LR or SkadiUltraRole.AP or SkadiUltraRole.LOO;
+        return role is SkadiUltraRole.LR or SkadiUltraRole.AP or SkadiUltraRole.LOO or SkadiUltraRole.DPS;
     }
 
     public string GetCanonicalClassName(SkadiUltraRole role, string? customClassOverride = null)
@@ -93,19 +100,19 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
             0 => ("LR", null, UltraMoveTarget.None, 0),
             1 => ("LOO", "DPS", UltraMoveTarget.In, 0),
             2 => ("AP", "DPS", UltraMoveTarget.Out, 0),
-            3 => ("LR", null, UltraMoveTarget.None, 0),
-            4 => ("LOO", "LR", UltraMoveTarget.In, 0),
-            5 => ("AP", "LR", UltraMoveTarget.Out, 0),
-            6 => ("LR", null, UltraMoveTarget.None, 0),
-            7 => ("LOO", null, UltraMoveTarget.None, 0),
-            8 => ("AP", "AP", UltraMoveTarget.In, 0),
-            9 => ("LR", "AP", UltraMoveTarget.Out, 0),
+            3 => ("LOO", null, UltraMoveTarget.None, 0),
+            4 => ("LR", "LOO", UltraMoveTarget.In, 0),
+            5 => ("AP", "LOO", UltraMoveTarget.Out, 0),
+            6 => ("LOO", null, UltraMoveTarget.None, 0),
+            7 => ("LR", null, UltraMoveTarget.None, 0),
+            8 => ("LOO", "AP", UltraMoveTarget.In, 0),
+            9 => ("AP", "AP", UltraMoveTarget.Out, 0),
             10 => ("LOO", null, UltraMoveTarget.None, 0),
-            11 => ("AP", "LOO", UltraMoveTarget.In, 0),
-            12 => ("LR", "LOO", UltraMoveTarget.Out, 0),
-            13 => ("LOO", null, UltraMoveTarget.None, 0),
-            14 => ("AP", null, UltraMoveTarget.None, 0),
-            15 => ("LR", "DPS", UltraMoveTarget.In, 0),
+            11 => ("AP", "LR", UltraMoveTarget.In, 0),
+            12 => ("LOO", "LR", UltraMoveTarget.Out, 0),
+            13 => ("AP", null, UltraMoveTarget.None, 0),
+            14 => ("LR", null, UltraMoveTarget.None, 0),
+            15 => ("LOO", "DPS", UltraMoveTarget.In, 0),
             _ => (null, null, UltraMoveTarget.None, 0)
         };
     }
@@ -159,6 +166,9 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
                     int current = _speakerCounter;
                     action = WhatActionRaw(current);
                     tauntClass = action.TauntClass;
+                    _lastAssignedTauntClass = tauntClass ?? string.Empty;
+                    if (isTruth)
+                        _truthTurn++;
                     if (current >= 15)
                         _speakerCounter = 1;
                     _speakerCounter++;
@@ -186,10 +196,23 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
             }
         }
 
-        if (isZoneA && forceSkill == 0 && !isArcanaInvoker)
+        if (isZoneA && forceSkill == 0)
         {
-            forceSkill = 1;
-            waitMs = 0;
+            if (role == SkadiUltraRole.AP)
+            {
+                forceSkill = 2;
+                waitMs = 1000;
+            }
+            else if (role == SkadiUltraRole.LOO)
+            {
+                forceSkill = 2;
+                waitMs = 3200;
+            }
+            else if (!isArcanaInvoker)
+            {
+                forceSkill = 1;
+                waitMs = 0;
+            }
             if (string.IsNullOrEmpty(eventLabel))
                 eventLabel = "ZONE_A";
         }
@@ -210,10 +233,11 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
 
             if (!string.Equals(currentCell, BossCell, StringComparison.OrdinalIgnoreCase))
             {
-                if (_speakerCounter != 0 || _tauntTurn != 0 || _bossWasDamaged)
+                if (_speakerCounter != 0 || _tauntTurn != 0 || _truthTurn != 0 || _bossWasDamaged)
                 {
                     _speakerCounter = 0;
                     _tauntTurn = 0;
+                    _truthTurn = 0;
                     _bossWasDamaged = false;
                     return new UltraActionDecision(0, 0, UltraMoveTarget.None, 0, "RESET:LEFT_BOSS", ResetTriggered: true);
                 }
@@ -224,6 +248,7 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
             {
                 _speakerCounter = 0;
                 _tauntTurn = 0;
+                _truthTurn = 0;
                 _bossWasDamaged = false;
                 return new UltraActionDecision(0, 0, UltraMoveTarget.None, 0, "RESET:BOSS_WIPE", ResetTriggered: true);
             }
@@ -249,6 +274,7 @@ public sealed class UltraSpeakerStrategy : IUltraBossStrategy
         {
             _speakerCounter = 0;
             _tauntTurn = 0;
+            _truthTurn = 0;
             _bossWasDamaged = false;
         }
     }

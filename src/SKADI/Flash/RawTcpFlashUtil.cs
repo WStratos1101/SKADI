@@ -67,6 +67,8 @@ public sealed class RawTcpFlashUtil : ISkadiRawTcpFlash
             connectToServer: srv => _ = Task.Run(() => ConnectAsync(_state.Username, _state.Password, srv, ct: CancellationToken.None)));
     }
 
+    public int EquippedConsumableItemId => _state.EquippedConsumableItemId;
+
     public void InitializeFlash()
     {
         if (_state.IsInitialized)

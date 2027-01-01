@@ -45,7 +45,8 @@ public enum SkadiUltraBoss
     UltraDage,
     UltraDarkon,
     ChampionDrakath,
-    UltraGramiel
+    UltraGramiel,
+    ALL
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -63,8 +64,17 @@ public sealed class SkadiUltraSettings
     public SkadiUltraBoss Boss { get; set; } = SkadiUltraBoss.UltraSpeaker;
     public int RoomNumber { get; set; } = 9999;
     public bool AutoAcceptQuest { get; set; } = true;
+    public bool AutoBoostAndEnhance { get; set; } = true;
+    public int AutoSpendGoldThreshold { get; set; } = 30_000_000;
+    public bool AllowUltraPrepPopup { get; set; } = true;
     public SkadiUltraRole DefaultRole { get; set; } = SkadiUltraRole.Auto;
     public int ExpectedSquadSize { get; set; } = 4;
+
+    [JsonIgnore]
+    public string AllQueueSessionId { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool IsAllReplayMode { get; set; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -147,6 +157,8 @@ public sealed class SkadiSettings
     public SkadiAssistPreset AssistPreset { get; set; } = SkadiAssistPreset.Follow;
     public string DefaultClassOverride { get; set; } = string.Empty;
     public string DefaultSkillPreset { get; set; } = "Auto (Optimized)";
+    public bool PinSkillForLauncherAuto { get; set; } = false;
+    public string PinnedLauncherSkillPreset { get; set; } = string.Empty;
 
     public SkadiFollowSettings Follow { get; set; } = new();
     public SkadiMaidSettings Maid { get; set; } = new();
@@ -162,9 +174,13 @@ public sealed class SkadiSettings
         PropertyNameCaseInsensitive = true
     };
 
-    public static string DefaultFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        "Library", "Application Support", "MacSkua", "skadi_settings.json");
+    public static string DefaultFilePath => OperatingSystem.IsMacOS()
+        ? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Library", "Application Support", "MacSkua", "skadi_settings.json")
+        : Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "MacSkua", "skadi_settings.json");
 
     public SkadiSlotOverride GetOrCreateSlotOverride(string username)
     {
@@ -189,7 +205,7 @@ public sealed class SkadiSettings
                 string json = File.ReadAllText(target);
                 JsonNode? rootNode = JsonNode.Parse(json);
                 if (rootNode is JsonObject rootObj &&
-                    rootObj.TryGetPropertyValue("AssistPreset", out JsonNode? apNode) &&
+                    rootObj.TryGetPropertyValue(nameof(AssistPreset), out JsonNode? apNode) &&
                     apNode is JsonValue apVal &&
                     apVal.TryGetValue<string>(out string? rawPreset) &&
                     !string.IsNullOrWhiteSpace(rawPreset))
@@ -198,7 +214,7 @@ public sealed class SkadiSettings
                         !rawPreset.Equals("Leech", StringComparison.OrdinalIgnoreCase) &&
                         !rawPreset.Equals("Ultra", StringComparison.OrdinalIgnoreCase))
                     {
-                        rootObj["AssistPreset"] = "Follow";
+                        rootObj[nameof(AssistPreset)] = "Follow";
                         json = rootObj.ToJsonString();
                     }
                 }
@@ -240,9 +256,16 @@ public sealed class SkadiSettings
             if (!string.IsNullOrWhiteSpace(dir))
                 Directory.CreateDirectory(dir);
             string json = JsonSerializer.Serialize(this, SerializerOptions);
-            string tmp = $"{target}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, json);
-            File.Move(tmp, target, overwrite: true);
+            string tmp = $"{target}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, target, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
         }
         catch { }
     }

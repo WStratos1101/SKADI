@@ -375,8 +375,8 @@ internal sealed class AqwStateStore
     public static void EnrichFactionRankFields(JObject f)
     {
         int totalRep = 0;
-        if (f["iRep"] is JToken repTok)
-            int.TryParse(repTok.ToString(), out totalRep);
+        if (f["iRep"] is JToken repTok && int.TryParse(repTok.ToString(), out int parsedRep))
+            totalRep = parsedRep;
 
         (int rank, int spill, int nextReq) = ComputeRankProgress(totalRep);
         f["iRep"] = totalRep;

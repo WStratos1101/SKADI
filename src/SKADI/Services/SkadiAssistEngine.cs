@@ -289,63 +289,121 @@ public sealed class SkadiAssistEngine : IDisposable
             return;
 
         string normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
-        _ = Task.Run(async () =>
+        _ = Task.Run(() => SyncQuestFromLeaderCoreAsync(normalized, questId));
+    }
+
+    internal async Task SyncQuestFromLeaderCoreAsync(
+        string normalized,
+        int questId,
+        int turnInDelayMs = 350,
+        int acceptDelayMs = 250)
+    {
+        await _questSyncGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            await _questSyncGate.WaitAsync().ConfigureAwait(false);
-            try
+            if (normalized == "accept")
             {
-                if (normalized == "accept")
-                {
-                    if (!_bot.Quests.IsInProgress(questId))
-                    {
-                        try { _bot.Quests.EnsureLoad(questId); } catch { }
-                        _bot.Quests.Accept(questId);
-                        _log($"[SKADI:QuestSync] Auto-accepted quest {questId} (synced from Leader).");
-                    }
-                    RegisterQuestSyncRequiredDrops(questId);
-                }
-                else if (normalized == "complete")
+                if (!_bot.Quests.IsInProgress(questId))
                 {
                     try { _bot.Quests.EnsureLoad(questId); } catch { }
-                    RegisterQuestSyncRequiredDrops(questId);
-                    await PickupPendingQuestDropsAsync(questId).ConfigureAwait(false);
+                    _bot.Quests.Accept(questId);
+                    _log($"[SKADI:QuestSync] Auto-accepted quest {questId} (synced from Leader).");
+                }
+                RegisterQuestSyncRequiredDrops(questId);
+            }
+            else if (normalized == "complete")
+            {
+                try { _bot.Quests.EnsureLoad(questId); } catch { }
+                RegisterQuestSyncRequiredDrops(questId);
+                await PickupPendingQuestDropsAsync(questId).ConfigureAwait(false);
 
-                    bool wasInProgress = _bot.Quests.IsInProgress(questId);
-                    bool completed = _bot.Quests.Complete(questId);
+                bool wasInProgress = _bot.Quests.IsInProgress(questId);
+                int usedRewardId = -1;
+                bool completed = _bot.Quests.Complete(questId);
 
-                    if (!completed && _bot.Quests.IsInProgress(questId))
+                if (!completed && _bot.Quests.IsInProgress(questId))
+                {
+                    int fallbackRewardId = ResolveFirstRewardItemId(questId);
+                    if (fallbackRewardId > 0)
                     {
-                        int fallbackRewardId = ResolveFirstRewardItemId(questId);
-                        if (fallbackRewardId > 0)
-                        {
-                            await Task.Delay(350).ConfigureAwait(false);
-                            completed = _bot.Quests.Complete(questId, fallbackRewardId);
-                        }
-                    }
-
-                    if (completed)
-                    {
-                        _log($"[SKADI:QuestSync] Auto-completed quest {questId} (synced from Leader).");
-                    }
-                    else if (wasInProgress)
-                    {
-                        _log($"[SKADI:QuestSync] FAILED to complete quest {questId} (server rejected turn-in - missing drops or reward choice).");
-                    }
-                    else
-                    {
-                        _log($"[SKADI:QuestSync] Skipped turn-in for quest {questId} (not active on this account).");
+                        if (turnInDelayMs > 0)
+                            await Task.Delay(turnInDelayMs).ConfigureAwait(false);
+                        completed = _bot.Quests.Complete(questId, fallbackRewardId);
+                        if (completed)
+                            usedRewardId = fallbackRewardId;
                     }
                 }
+
+                if (completed)
+                {
+                    const int MaxStackedTurnIns = 20;
+                    int completedCount = 1;
+                    Skua.Core.Models.Quests.Quest? questMeta = null;
+                    try { questMeta = _bot.Quests.EnsureLoad(questId); } catch { }
+
+                    bool canRepeatStack = questMeta is not null
+                        && !questMeta.Once
+                        && questMeta.Requirements is { Count: > 0 };
+
+                    while (canRepeatStack
+                        && completedCount < MaxStackedTurnIns
+                        && _assistEnabled
+                        && !_userPaused
+                        && !_scriptManager.ScriptRunning)
+                    {
+                        if (turnInDelayMs > 0)
+                            await Task.Delay(turnInDelayMs).ConfigureAwait(false);
+
+                        bool dailyDone = false;
+                        try { dailyDone = _bot.Quests.IsDailyComplete(questId); } catch { }
+                        if (dailyDone)
+                            break;
+
+                        bool stillCompletable = _bot.Quests.CanComplete(questId);
+                        if (!stillCompletable && _bot.Quests.CanCompleteFullCheck(questId))
+                        {
+                            if (!_bot.Quests.IsInProgress(questId))
+                            {
+                                _bot.Quests.Accept(questId);
+                                if (acceptDelayMs > 0)
+                                    await Task.Delay(acceptDelayMs).ConfigureAwait(false);
+                            }
+                            stillCompletable = _bot.Quests.CanComplete(questId);
+                        }
+
+                        if (!stillCompletable)
+                            break;
+
+                        bool nextCompleted = usedRewardId > 0
+                            ? _bot.Quests.Complete(questId, usedRewardId)
+                            : _bot.Quests.Complete(questId);
+                        if (!nextCompleted)
+                            break;
+
+                        completedCount++;
+                    }
+
+                    string countSuffix = completedCount > 1 ? $" x{completedCount}" : string.Empty;
+                    _log($"[SKADI:QuestSync] Auto-completed quest {questId}{countSuffix} (synced from Leader).");
+                }
+                else if (wasInProgress)
+                {
+                    _log($"[SKADI:QuestSync] FAILED to complete quest {questId} (server rejected turn-in - missing drops or reward choice).");
+                }
+                else
+                {
+                    _log($"[SKADI:QuestSync] Skipped turn-in for quest {questId} (not active on this account).");
+                }
             }
-            catch (Exception ex)
-            {
-                _log($"[SKADI:QuestSync] Sync {normalized} quest {questId} error: {ex.Message}");
-            }
-            finally
-            {
-                _questSyncGate.Release();
-            }
-        });
+        }
+        catch (Exception ex)
+        {
+            _log($"[SKADI:QuestSync] Sync {normalized} quest {questId} error: {ex.Message}");
+        }
+        finally
+        {
+            _questSyncGate.Release();
+        }
     }
 
     private void EnsureLoopStarted()
@@ -668,8 +726,8 @@ public sealed class SkadiAssistEngine : IDisposable
                     if (sep <= 0) continue;
                     string k = kv[..sep];
                     string v = kv[(sep + 1)..];
-                    if (k == "tx") int.TryParse(v, out tx);
-                    else if (k == "ty") int.TryParse(v, out ty);
+                    if (k == "tx" && int.TryParse(v, out int parsedTx)) tx = parsedTx;
+                    else if (k == "ty" && int.TryParse(v, out int parsedTy)) ty = parsedTy;
                 }
                 if (tx > 0 && ty > 0)
                 {
