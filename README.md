@@ -3,7 +3,7 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.8.5
+  version: 2.8.7
   official_release_date: 2027-01-01
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
@@ -23,14 +23,14 @@
 </p>
 
 <p>
-  Current release <code>v2.8.5</code> · 2027-01-01 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
+  Current release <code>v2.8.7</code> · 2027-01-01 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/release-v2.8.5-007ACC?style=flat-square" alt="Release v2.8.5" />
+  <img src="https://img.shields.io/badge/release-v2.8.7-007ACC?style=flat-square" alt="Release v2.8.7" />
   <img src="https://img.shields.io/badge/GPU-0%25%20Raw--TCP-4CBB17?style=flat-square" alt="0% GPU Raw-TCP" />
   <img src="https://img.shields.io/badge/ultras-11%20Bosses-E05D44?style=flat-square" alt="11 Ultra Bosses" />
-  <img src="https://img.shields.io/badge/tests-57%2F57%20PASS-4CBB17?style=flat-square" alt="57/57 PASS" />
+  <img src="https://img.shields.io/badge/tests-64%2F64%20PASS-4CBB17?style=flat-square" alt="64/64 PASS" />
   <img src="https://img.shields.io/badge/partnership-MacSkua%20x%20SKADI-2E8B57?style=flat-square" alt="MacSkua x SKADI" />
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-555555?style=flat-square" alt="All Rights Reserved" />
 </p>
@@ -46,7 +46,7 @@
 <h3>⬇️ <a href="https://github.com/WStratos1101/SKADI/releases/latest">Download Latest (Releases)</a> · <a href="https://github.com/WStratos1101/SKADI/releases">All Releases</a> · <a href="https://github.com/WStratos1101/MacSkua/releases/latest">Bundled MacSkua</a></h3>
 
 <p>
-  Official standalone repository and release record of SKADI Assistant <code>v2.8.5</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
+  Official standalone repository and release record of SKADI Assistant <code>v2.8.7</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
 </p>
 
 <p><em>Vietnamese guide first (<a href="#english">jump to Full English below</a>).</em></p>
@@ -72,24 +72,25 @@ Mở nhiều tài khoản phụ theo cách truyền thống buộc máy phải c
 ### Nâng cấp & Lịch sử phiên bản
 
 <details open>
-<summary>Nâng cấp nổi bật ở v2.8.5 (nhấn để thu gọn / mở rộng)</summary>
+<summary>Nâng cấp nổi bật ở v2.8.7 (nhấn để thu gọn / mở rộng)</summary>
 
 | Hạng mục | Chi tiết |
 | --- | --- |
-| Ultra Prep thông minh & khóa cứng 0 AC | Tự rà Inventory và Bank để rút, trang bị đồ phù hợp và potion có sẵn trước khi vào boss. Tự động xử lý enhance thường và Awe, bảo vệ Forge đang gắn sẵn trên đồ, và khóa cứng tuyệt đối không tiêu Adventure Coins (AC). |
-| Popup xác nhận tổng hợp & mua thẳng Potion bằng Gold | Khi đủ điều kiện Gold và phát hiện thiếu Forge đã mở khóa hoặc thiếu Potion, SKADI gom toàn bộ đội hình vào một hộp thoại xác nhận duy nhất (tự bỏ qua an toàn nếu AFK). Hỗ trợ mua thẳng Potion bằng Gold, không cần chế tay, và tự dùng trước trận mà không xung đột ô Scroll. |
-| Nâng cấp độ ổn định Assistant Ultra (11 Boss) | Chống kẹt nhịp hồi máu và taunt toàn cục, bổ sung cơ chế bọc lót taunt khi đồng đội gục, và tinh chỉnh đồng bộ chiến thuật cho nhóm boss tuần nặng (Champion Drakath, Ultra Drago, Ultra Gramiel, Ultra Speaker, Ultra Dage, Ultra Darkon). |
-| Giao diện Dock linh hoạt & QuestSync | Cho phép thu gọn độc lập từng cánh trái/phải, tách cửa sổ nổi (Pop-out) hoặc gắn lại (Re-dock) mượt mà, đồng thời nâng cấp QuestSync tự xả hết các lượt nhiệm vụ dạng stack theo Leader. |
+| Fix bug `Scroll of Enrage` (SoE) & Restock nhanh bằng Gold | Rút sẵn `Scroll of Enrage`, nguyên liệu và Gold Voucher từ Bank trước (0 Gold), bổ sung nhanh lên `>= 120` cuộn qua `/spellcraft` (Shop `693`) bằng Gold khi đủ ngưỡng (khóa cứng 0 AC). |
+| Chống lặp vô hạn & chống đốt Potion | Khắc phục vòng lặp khi không thể restock Scroll, đảm bảo potion chuẩn bị trận chỉ dùng tối đa 1 lần mỗi lượt đánh boss, và tách quest Spellcraft khỏi `QuestSync` trong chế độ Ultra để không làm nhiễu đồng đội. |
+| Ổn định chế độ Ultra `ALL` & Bảo mật (kế thừa từ `v2.8.6`) | Đảm bảo tự động quét quest và chuyển liền mạch sang boss tiếp theo trong chế độ Ultra `ALL`, đi kèm toàn bộ nâng cấp bảo mật từ `v2.8.6`. |
 
 </details>
 
 <details>
-<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.5)</summary>
+<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.7)</summary>
 
 Mốc phát hành đối chiếu từ [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) và [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | Phiên bản SKADI | Bản MacSkua đi kèm | Ngày phát hành | Điểm thay đổi chính |
 | --- | --- | --- | --- |
+| `v2.8.7` | `MacSkua v2.7.1` | `2027-01-01` | Fix bug `Scroll of Enrage` (SoE): tự rút nguyên liệu & Gold Voucher từ Bank trước, restock nhanh `>= 120` cuộn bằng Gold tại `/spellcraft` (Shop `693`, khóa cứng 0 AC); chống lặp `EnsureScroll` & chống đốt potion nhiều lần; tách quest Spellcraft khỏi `QuestSync` trong Ultra; đạt `64/64` bài test tự động PASS. |
+| `v2.8.6` | `MacSkua v2.7.1` | `2027-01-01` | Nâng cấp bảo mật cho lõi SKADI và kênh giao tiếp nội bộ; sửa lỗi truyền trạng thái phiên hàng đợi trong chế độ Ultra `ALL`. |
 | `v2.8.5` | `MacSkua v2.7.0` | `2027-01-01` | Ra mắt hệ thống Ultra Prep quét Inventory/Bank kèm khóa cứng 0 AC, hộp thoại xác nhận tổng hợp cho cả đội hình (tự bỏ qua khi AFK) và mua thẳng Potion bằng Gold không cần chế tay; nâng cấp chống kẹt nhịp kỹ năng, tự bọc lót taunt và hoàn thiện ổn định thực chiến cho toàn bộ 11 Ultra Boss; bổ sung thu gọn từng cánh Dock, Pop-out/Re-dock và QuestSync xả stack tự động. |
 | `v2.8.4` | `MacSkua v2.6.0` | `2026-12-31` | Sửa dứt điểm nhận diện Temp Item (`bTemp = 1`) trực tiếp từ gói `dropItem` kèm kẹp max stack `iStk` trong lõi Raw-TCP (khắc phục kẹt farm Temp Item như `Souls of Limbo`); tự thoát combat về `Enter/Spawn` trước khi `loadShop` để tránh kẹt Merge Shop khi đang đánh quái; thêm bảng tiến độ `BOT PROGRESS` ở cột trái chế độ Bot (tách dòng `Target:` riêng, đếm `RUN`/`IDLE`/`ALERT`, Uptime, nâng ngưỡng cảnh báo `Quest desync` lên `x5`); khóa cứng bảng 3-taunt chuẩn cho `UltraSpeaker` (đã xác minh thắng thực tế 4/4 acc, hoàn thành quest `#9173`) và phân màu thanh trạng thái Xanh lá (Running Bot) / Xanh dương (Online chờ) / Tím (Assistant). |
 | `v2.8.3` | `MacSkua v2.6.0` | `2026-12-31` | Sửa hàng loạt lỗi thực chiến Ultra Weekly Boss và xác minh đánh thắng thực tế trên server (Ultra Nulgath 116s 0 tử vong 4/4 hoàn thành quest `#8692`, Ultra Drago 191s 4/4 hoàn thành quest `#8397`): bỏ khựng 4.5s khi chờ hồi chiêu Slot 5 trong `ExecuteForceSkillAsync`; tự động chế tạo/bổ sung `Scroll of Enrage` qua Spellcraft khi dưới 30 cuộn; tự trang bị đúng class chuẩn theo từng boss và thoát combat trước khi `/house` tránh lỗi kẹt equip hoặc soft-lock khi chết; đồng bộ nhịp taunt theo gói `Abyss!` cho Ultra Nulgath (DPS+LR dồn Overfiend Blade, AP+LOO giữ debuff Nulgath); chia 2 cặp taunt độc lập cho Bowmaster Algie và Executioner Dene ở Ultra Drago; tách xử lý `cInf` (`m:2`/`m:3`) và chặn timer mù ở Phase 1 Ultra Gramiel; khóa chặn toàn bộ SmartHeal và bổ sung di chuyển về tâm `(500, 420)` cho Ultra Dage; chuyển Phase 1/Phase 2 cho Champion Drakath. Đạt 43/43 bài test tự động PASS. |
@@ -144,24 +145,25 @@ Running multiple alt accounts through traditional Flash/Ruffle windows quickly s
 ### Upgrades & Version History
 
 <details open>
-<summary>Key upgrades in v2.8.5 (click to collapse / expand)</summary>
+<summary>Key upgrades in v2.8.7 (click to collapse / expand)</summary>
 
 | Area | Details |
 | --- | --- |
-| Smart Ultra Prep & Strict 0-AC Guard | Automatically scans Inventory and Bank to withdraw and equip matching gear and potions before fights. Handles standard and Awe enhancements automatically, protects existing Forge enhancements, and strictly blocks any Adventure Coin (AC) spending. |
-| Consolidated Squad Popup & Direct Gold Potions | Aggregates eligible accounts into a single confirmation dialog when unlocked Forge enhancements or potions are missing (with safe AFK auto-skip). Buys combat potions directly with Gold instead of manual brewing, and consumes them before equipping scrolls without slot conflicts. |
-| Enhanced 11-Boss Ultra Reliability | Eliminates skill-rotation GCD starvation on critical heals and taunts, adds automatic backup taunting when a partner falls, and refines live stability across heavy weekly Ultra encounters (Champion Drakath, Ultra Drago, Ultra Gramiel, Ultra Speaker, Ultra Dage, and Ultra Darkon). |
-| Flexible Dock UI & Stack QuestSync | Adds independent left/right wing collapse and smooth floating Pop-out / Re-dock support, plus multi-stack turn-in support for Leader QuestSync. |
+| `Scroll of Enrage` (SoE) Fix & Fast Gold Restock | Withdraws owned `Scroll of Enrage`, materials, and Gold Vouchers from Bank first (0 Gold), then restocks quickly to `>= 120` scrolls via `/spellcraft` (Shop `693`) using Gold when eligible (strict 0-AC guard). |
+| Loop & Potion Burn Prevention | Stops infinite retry loops when scrolls cannot be restocked, ensures pre-fight potions are consumed at most once per boss prep, and excludes internal Spellcraft quests from Ultra `QuestSync`. |
+| Ultra `ALL` Progression & Security Hardening (from `v2.8.6`) | Ensures seamless quest scanning and automatic boss-to-boss progression in Ultra `ALL` mode, building on the `v2.8.6` security hardening release. |
 
 </details>
 
 <details>
-<summary>Full release timeline (v2.2.0 to v2.8.5)</summary>
+<summary>Full release timeline (v2.2.0 to v2.8.7)</summary>
 
 Cross-referenced from [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) and [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | SKADI Version | Bundled MacSkua Release | Release Date | Highlights |
 | --- | --- | --- | --- |
+| `v2.8.7` | `MacSkua v2.7.1` | `2027-01-01` | Fixed `Scroll of Enrage` (SoE) restock bugs: withdraws owned scrolls, inks, quills, and Gold Vouchers from Bank first, fast Gold restock to `>= 120` via `/spellcraft` Shop `693` (strict 0-AC guard); prevented `EnsureScroll` loops and duplicate potion usage; isolated Spellcraft quests from Ultra `QuestSync`; `64/64` automated tests PASS. |
+| `v2.8.6` | `MacSkua v2.7.1` | `2027-01-01` | Security hardening across SKADI runtime and internal communications; fixed Ultra `ALL` queue session propagation. |
 | `v2.8.5` | `MacSkua v2.7.0` | `2027-01-01` | Introduced Smart Ultra Prep (Inventory/Bank scan, strict 0-AC guard, consolidated Squad confirmation dialog with AFK auto-skip, and direct Gold potion purchasing without manual crafting); improved Ultra Boss reliability with global GCD protection, automatic backup taunting, and refined weekly boss strategies across all 11 Ultras; added collapsible Dock wings, Pop-out/Re-dock windowing, and stack-aware Leader QuestSync. |
 | `v2.8.4` | `MacSkua v2.6.0` | `2026-12-31` | Fixed Raw-TCP TempItem (`bTemp = 1`) ingestion directly from `dropItem` packets with `iStk` max-stack clamping (eliminates infinite TempItem farm loops such as `Souls of Limbo`); auto-exit combat to `Enter/Spawn` before `loadShop` to prevent Merge Shop failures while fighting; added left-wing `BOT PROGRESS` panel in Bot mode (two-line goal + `Target:` layout, `RUN`/`IDLE`/`ALERT` counters, Uptime, `Quest desync` alert threshold raised to `x5`); locked `UltraSpeaker` to the live-verified 3-taunt chart (4/4 clear, weekly quest `#9173`) and separated slot status bar colors into Green (Running Bot), Blue (Online Idle), and Purple (Assistant). |
 | `v2.8.3` | `MacSkua v2.6.0` | `2026-12-31` | Live-tested Weekly Ultra Boss fixes with verified 4/4 server clears (Ultra Nulgath 116s 0 deaths 4/4 quest `#8692`, Ultra Drago 191s 4/4 quest `#8397`): eliminated 4.5s skill-pause stall while waiting on Slot 5 cooldown; added automatic Spellcraft restocking when `Scroll of Enrage` drops below 30; enforced per-boss canonical class equipping and out-of-combat `/house` prep to prevent stale classes and dead-in-Enter soft-locks; packet-driven `Abyss!` taunt relay for Ultra Nulgath (DPS+LR burn Overfiend Blade while AP+LOO maintain debuffs on Nulgath); dual-pair independent guard taunting for Bowmaster Algie and Executioner Dene on Ultra Drago; dual-crystal `cInf` (`m:2`/`m:3`) parsing with Phase 1 timer suppression on Ultra Gramiel; unconditional heal suppression plus return-to-center `(500, 420)` on Ultra Dage; and Phase 1/Phase 2 threshold-to-loop transition on Champion Drakath. 43/43 automated tests PASS. |
