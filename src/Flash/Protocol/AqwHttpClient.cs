@@ -78,7 +78,10 @@ public sealed class AqwHttpClient : IDisposable
         string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            return new AqwLoginResult(false, username, 0, string.Empty, $"HTTP {(int)response.StatusCode}: {body}", Array.Empty<AqwServerInfo>());
+            string safeBody = CredentialRedactor.Redact(body);
+            if (safeBody.Length > 240)
+                safeBody = safeBody[..240] + "...";
+            return new AqwLoginResult(false, username, 0, string.Empty, $"HTTP {(int)response.StatusCode}: {safeBody}", Array.Empty<AqwServerInfo>());
         }
 
         using JsonDocument doc = JsonDocument.Parse(body);

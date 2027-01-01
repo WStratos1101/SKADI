@@ -24,6 +24,7 @@ public sealed class SmartFoxLoginRejectedException : InvalidOperationException
 
 public sealed class SmartFoxClient : IAsyncDisposable
 {
+    internal const int MaxFrameBytes = 8 * 1024 * 1024;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private volatile bool _disposed;
 
@@ -217,8 +218,16 @@ public sealed class SmartFoxClient : IAsyncDisposable
                     byte b = readBuffer[i];
                     if (b != 0)
                     {
+                        if (frameLen >= MaxFrameBytes)
+                        {
+                            reason = $"frame exceeded max size ({MaxFrameBytes} bytes)";
+                            return;
+                        }
                         if (frameLen == frameBuffer.Length)
-                            Array.Resize(ref frameBuffer, frameBuffer.Length * 2);
+                        {
+                            int nextSize = Math.Min(frameBuffer.Length * 2, MaxFrameBytes);
+                            Array.Resize(ref frameBuffer, nextSize);
+                        }
                         frameBuffer[frameLen++] = b;
                         continue;
                     }

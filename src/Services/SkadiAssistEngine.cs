@@ -288,6 +288,9 @@ public sealed class SkadiAssistEngine : IDisposable
         if (cfg.Mode != SkadiMode.Assist || !cfg.LootQuest.QuestSync)
             return;
 
+        if (cfg.Preset == SkadiAssistPreset.Ultra && questId is 2330 or 2331 or 2344)
+            return;
+
         string normalized = (action ?? string.Empty).Trim().ToLowerInvariant();
         _ = Task.Run(() => SyncQuestFromLeaderCoreAsync(normalized, questId));
     }

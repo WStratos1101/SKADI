@@ -54,6 +54,8 @@ public sealed class SkadiUltraAssist : IDisposable
     private string _activeRoomKey = string.Empty;
     private string _lastAliveSelfAuras = string.Empty;
     private bool _scrollPrepared;
+    private bool _potionsConsumedThisRun;
+    private bool _scrollRestockFailed;
     private bool _lifeStealScrollEquipped;
     private bool _safeHealUsedThisWindow;
     private bool _darkonQuashReleased;
@@ -121,10 +123,13 @@ public sealed class SkadiUltraAssist : IDisposable
             _housePrepared = false;
             _classPrepared = false;
             _scrollPrepared = false;
+            _potionsConsumedThisRun = false;
+            _scrollRestockFailed = false;
             _lifeStealScrollEquipped = false;
             _safeHealUsedThisWindow = false;
             _questPrepared = false;
             _bossEngaged = false;
+            _loggedAllSquadDone = false;
             _initialBuffCast = false;
             _ultraCounterActive = false;
             _ultraCounterUntilUtc = DateTimeOffset.MinValue;
@@ -558,7 +563,7 @@ public sealed class SkadiUltraAssist : IDisposable
                 break;
 
             case UltraPhase.EnsureScroll:
-                await RunEnsureScrollAsync(ct).ConfigureAwait(false);
+                await RunEnsureScrollAsync(cfg, ct).ConfigureAwait(false);
                 break;
 
             case UltraPhase.AcceptQuest:
@@ -812,19 +817,26 @@ public sealed class SkadiUltraAssist : IDisposable
         _phase = UltraPhase.EnsureScroll;
     }
 
-    private async Task RunEnsureScrollAsync(CancellationToken ct)
+    private async Task RunEnsureScrollAsync(SkadiAssistConfigPayload cfg, CancellationToken ct)
     {
         if (!_scrollPrepared)
         {
-            string activeClass = _bot.Flash.GetGameObject<string>("world.myAvatar.objData.strClassName")
-                ?? _bot.Player.CurrentClass?.Name
-                ?? string.Empty;
-            UltraPotionSpec potionSpec = SkadiUltraPotionService.ResolveSpec(_activeRole, activeClass);
-            await SkadiUltraPotionService.ConsumePreFightPotionsAsync(_bot, potionSpec, _log, ct).ConfigureAwait(false);
+            if (!_potionsConsumedThisRun)
+            {
+                string activeClass = _bot.Flash.GetGameObject<string>("world.myAvatar.objData.strClassName")
+                    ?? _bot.Player.CurrentClass?.Name
+                    ?? string.Empty;
+                UltraPotionSpec potionSpec = SkadiUltraPotionService.ResolveSpec(_activeRole, activeClass);
+                await SkadiUltraPotionService.ConsumePreFightPotionsAsync(_bot, potionSpec, _log, ct).ConfigureAwait(false);
+                _potionsConsumedThisRun = true;
+            }
 
             if (_strategy.RequiresEnrageScroll(_activeRole))
             {
-                await SkadiUltraScrollService.EnsureEnrageScrollEquippedAsync(_bot, _log, ct).ConfigureAwait(false);
+                int goldThreshold = cfg.Ultra?.AutoSpendGoldThreshold ?? SkadiUltraGearService.DefaultAutoSpendGoldThreshold;
+                await SkadiUltraScrollService.EnsureEnrageScrollEquippedAsync(_bot, _log, ct, goldThreshold).ConfigureAwait(false);
+                InventoryItem? scrollAfter = FindItemInInventory(ScrollOfEnrageName);
+                _scrollRestockFailed = scrollAfter is null || scrollAfter.Quantity <= 0;
             }
             else if (_strategy.Boss is SkadiUltraBoss.UltraDage or SkadiUltraBoss.UltraDarkon)
             {
@@ -943,21 +955,28 @@ public sealed class SkadiUltraAssist : IDisposable
             InventoryItem? scrollNow = FindItemInInventory(ScrollOfEnrageName);
             if (scrollNow is null || scrollNow.Quantity <= 0)
             {
-                _log($"[SKADI:Ultra] {ScrollOfEnrageName} depleted/missing in Enter — returning to EnsureScroll to restock...");
-                _scrollPrepared = false;
-                _phase = UltraPhase.EnsureScroll;
-                return;
-            }
-            if (_rawFlash.EquippedConsumableItemId != scrollNow.ID)
-            {
-                _log($"[SKADI:Ultra] Re-equipping {ScrollOfEnrageName} (x{scrollNow.Quantity}) into slot 5 (cleared after reconnect)...");
-                try
+                if (!_scrollRestockFailed)
                 {
-                    _bot.Inventory.EquipUsableItem(scrollNow);
-                    await Task.Delay(500, ct).ConfigureAwait(false);
+                    _log($"[SKADI:Ultra] {ScrollOfEnrageName} depleted/missing in Enter — returning to EnsureScroll to restock...");
+                    _scrollPrepared = false;
+                    _phase = UltraPhase.EnsureScroll;
+                    return;
                 }
-                catch (OperationCanceledException) { throw; }
-                catch { }
+            }
+            else
+            {
+                _scrollRestockFailed = false;
+                if (_rawFlash.EquippedConsumableItemId != scrollNow.ID)
+                {
+                    _log($"[SKADI:Ultra] Re-equipping {ScrollOfEnrageName} (x{scrollNow.Quantity}) into slot 5 (cleared after reconnect)...");
+                    try
+                    {
+                        _bot.Inventory.EquipUsableItem(scrollNow);
+                        await Task.Delay(500, ct).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch { }
+                }
             }
         }
         else if (_lifeStealScrollEquipped)

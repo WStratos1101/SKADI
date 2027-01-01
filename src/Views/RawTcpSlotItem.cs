@@ -51,6 +51,7 @@ public partial class RawTcpSlotItem : ObservableObject
     internal PersistentBackendClient RpcClient { get; } = new();
 #endif
     public int BackendPort { get; set; }
+    public string IpcToken { get; set; } = string.Empty;
     public bool BackendConnected { get; set; }
     public bool ScriptRunning { get; set; }
     public bool AssistActive { get; set; }

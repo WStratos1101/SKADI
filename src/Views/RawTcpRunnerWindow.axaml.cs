@@ -1890,12 +1890,15 @@ public partial class RawTcpRunnerWindow : Window
     {
         slot.RunCts?.Cancel();
         int port = slot.BackendPort;
+        string ipcToken = slot.IpcToken;
         Process? proc = slot.BackendProcess;
 
         slot.BackendProcess = null;
         slot.BackendPort = 0;
+        slot.IpcToken = string.Empty;
 #if !IS_WINDOWS
         slot.RpcClient.Port = 0;
+        slot.RpcClient.AuthToken = null;
 #endif
         slot.BackendConnected = false;
         slot.ScriptRunning = false;
@@ -1911,7 +1914,7 @@ public partial class RawTcpRunnerWindow : Window
             {
                 if (port > 0)
                 {
-                    try { await SendBackendCommandAsync(port, new { cmd = "shutdown" }, timeoutMs: 400).ConfigureAwait(false); } catch { }
+                    try { await SendBackendCommandAsync(port, new { cmd = "shutdown" }, timeoutMs: 400, authToken: ipcToken).ConfigureAwait(false); } catch { }
                     await Task.Delay(250).ConfigureAwait(false);
                 }
                 try
@@ -2129,14 +2132,18 @@ public partial class RawTcpRunnerWindow : Window
             ? slotOv.CustomSkillPreset
             : _settings.DefaultSkillPreset;
         int port = AllocateFreePort();
+        string ipcToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        Skua.Core.Utils.CredentialRedactor.RegisterSecret(ipcToken);
         bool unexpectedExit = false;
 
         slot.RunCts = new CancellationTokenSource();
         CancellationToken ct = slot.RunCts.Token;
         slot.IsRunning = true;
         slot.BackendPort = port;
+        slot.IpcToken = ipcToken;
 #if !IS_WINDOWS
         slot.RpcClient.Port = port;
+        slot.RpcClient.AuthToken = ipcToken;
 #endif
         slot.BackendConnected = false;
         slot.SetState("connecting", "Starting");
@@ -2161,6 +2168,7 @@ public partial class RawTcpRunnerWindow : Window
             psi.ArgumentList.Add("--host-pid");
             psi.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             psi.Environment["DOTNET_GCConserveMemory"] = "5";
+            psi.Environment["MACSKUA_TAB_IPC_TOKEN"] = ipcToken;
 
             Process? proc = Process.Start(psi);
             if (proc is null)
@@ -2815,9 +2823,10 @@ public partial class RawTcpRunnerWindow : Window
 
     private void LogForSlot(RawTcpSlotItem slot, string line)
     {
-        string prefixed = $"[{slot.HeaderName}] {line}";
-        slot.AppendLog(line);
-        slot.UpdateBotProgressFromLog(line);
+        string safeLine = Skua.Core.Utils.CredentialRedactor.Redact(line);
+        string prefixed = $"[{slot.HeaderName}] {safeLine}";
+        slot.AppendLog(safeLine);
+        slot.UpdateBotProgressFromLog(safeLine);
         AppendGlobalLog(prefixed, refresh: false);
 
         RawTcpSlotItem? selected = _selectedSlot;
@@ -2827,6 +2836,7 @@ public partial class RawTcpRunnerWindow : Window
 
     private void AppendGlobalLog(string line, bool refresh = true)
     {
+        string safeLine = Skua.Core.Utils.CredentialRedactor.Redact(line);
         lock (_logLock)
         {
             if (_allLogBuffer.Length > 24_000)
@@ -2839,8 +2849,8 @@ public partial class RawTcpRunnerWindow : Window
                 }
                 _allLogBuffer.Remove(0, nl > 0 ? nl : cut);
             }
-            _allLogBuffer.AppendLine(line);
-            try { _sessionLogWriter?.WriteLine($"{DateTime.Now:HH:mm:ss} {line}"); } catch { }
+            _allLogBuffer.AppendLine(safeLine);
+            try { _sessionLogWriter?.WriteLine($"{DateTime.Now:HH:mm:ss} {safeLine}"); } catch { }
         }
         if (refresh && _selectedSlot is null)
             Volatile.Write(ref _logDirtyFlag, 1);
@@ -3004,11 +3014,11 @@ public partial class RawTcpRunnerWindow : Window
 #if !IS_WINDOWS
         return slot.RpcClient.SendAsync(payload, timeoutMs);
 #else
-        return SendBackendCommandAsync(slot.BackendPort, payload, timeoutMs);
+        return SendBackendCommandAsync(slot.BackendPort, payload, timeoutMs, slot.IpcToken);
 #endif
     }
 
-    private static async Task<string?> SendBackendCommandAsync(int port, object payload, int timeoutMs = 4000)
+    private static async Task<string?> SendBackendCommandAsync(int port, object payload, int timeoutMs = 4000, string? authToken = null)
     {
         if (port <= 0)
             return null;
@@ -3020,6 +3030,15 @@ public partial class RawTcpRunnerWindow : Window
             using NetworkStream stream = client.GetStream();
             using StreamWriter writer = new(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
             using StreamReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
+
+            if (!string.IsNullOrEmpty(authToken))
+            {
+                string authJson = JsonSerializer.Serialize(new { cmd = "auth", token = authToken });
+                await writer.WriteLineAsync(authJson.AsMemory(), cts.Token).ConfigureAwait(false);
+                string? authResp = await reader.ReadLineAsync(cts.Token).ConfigureAwait(false);
+                if (authResp is null || !authResp.Contains("\"ok\":true", StringComparison.Ordinal))
+                    return null;
+            }
 
             string json = JsonSerializer.Serialize(payload);
             await writer.WriteLineAsync(json.AsMemory(), cts.Token).ConfigureAwait(false);

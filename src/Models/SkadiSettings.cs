@@ -70,10 +70,8 @@ public sealed class SkadiUltraSettings
     public SkadiUltraRole DefaultRole { get; set; } = SkadiUltraRole.Auto;
     public int ExpectedSquadSize { get; set; } = 4;
 
-    [JsonIgnore]
     public string AllQueueSessionId { get; set; } = string.Empty;
 
-    [JsonIgnore]
     public bool IsAllReplayMode { get; set; }
 }
 
@@ -228,6 +226,8 @@ public sealed class SkadiSettings
                     loaded.Ultra ??= new SkadiUltraSettings();
                     loaded.Ultra.RoomNumber = Math.Clamp(loaded.Ultra.RoomNumber, 1, 999999);
                     loaded.Ultra.ExpectedSquadSize = Math.Clamp(loaded.Ultra.ExpectedSquadSize, 1, 7);
+                    loaded.Ultra.AllQueueSessionId = string.Empty;
+                    loaded.Ultra.IsAllReplayMode = false;
                     loaded.SlotOverrides = new Dictionary<string, SkadiSlotOverride>(
                         loaded.SlotOverrides ?? new(),
                         StringComparer.OrdinalIgnoreCase);
@@ -255,12 +255,46 @@ public sealed class SkadiSettings
             string? dir = Path.GetDirectoryName(target);
             if (!string.IsNullOrWhiteSpace(dir))
                 Directory.CreateDirectory(dir);
-            string json = JsonSerializer.Serialize(this, SerializerOptions);
+            string prevSessionId = Ultra.AllQueueSessionId;
+            bool prevReplayMode = Ultra.IsAllReplayMode;
+            string json;
+            try
+            {
+                Ultra.AllQueueSessionId = string.Empty;
+                Ultra.IsAllReplayMode = false;
+                json = JsonSerializer.Serialize(this, SerializerOptions);
+            }
+            finally
+            {
+                Ultra.AllQueueSessionId = prevSessionId;
+                Ultra.IsAllReplayMode = prevReplayMode;
+            }
             string tmp = $"{target}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
             try
             {
-                File.WriteAllText(tmp, json);
+                if (!OperatingSystem.IsWindows())
+                {
+                    FileStreamOptions fsOptions = new()
+                    {
+                        Mode = FileMode.Create,
+                        Access = FileAccess.Write,
+                        UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+                    };
+                    using FileStream fs = new(tmp, fsOptions);
+                    using StreamWriter sw = new(fs, new System.Text.UTF8Encoding(false));
+                    sw.Write(json);
+                    sw.Flush();
+                    fs.Flush(true);
+                }
+                else
+                {
+                    File.WriteAllText(tmp, json);
+                }
                 File.Move(tmp, target, overwrite: true);
+                if (!OperatingSystem.IsWindows())
+                {
+                    try { File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
+                }
             }
             finally
             {
