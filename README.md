@@ -3,7 +3,7 @@
   rights_holder: Wstratos & Nguyen Gia Bao
   repository: https://github.com/WStratos1101/SKADI
   partnership: MacSkua x SKADI Assistant
-  version: 2.8.9
+  version: 2.8.10
   official_release_date: 2027-01-02
   license: Proprietary (All Rights Reserved - LICENSE)
 -->
@@ -23,14 +23,14 @@
 </p>
 
 <p>
-  Current release <code>v2.8.9</code> · 2027-01-02 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
+  Current release <code>v2.8.10</code> · 2027-01-02 · Up to 7 Raw-TCP slots · 11 Ultra Bosses · <code>.cs</code> & <code>.gbot</code>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/release-v2.8.9-007ACC?style=flat-square" alt="Release v2.8.9" />
+  <img src="https://img.shields.io/badge/release-v2.8.10-007ACC?style=flat-square" alt="Release v2.8.10" />
   <img src="https://img.shields.io/badge/GPU-0%25%20Raw--TCP-4CBB17?style=flat-square" alt="0% GPU Raw-TCP" />
   <img src="https://img.shields.io/badge/ultras-11%20Bosses-E05D44?style=flat-square" alt="11 Ultra Bosses" />
-  <img src="https://img.shields.io/badge/tests-71%2F71%20PASS-4CBB17?style=flat-square" alt="71/71 PASS" />
+  <img src="https://img.shields.io/badge/tests-72%2F72%20PASS-4CBB17?style=flat-square" alt="72/72 PASS" />
   <img src="https://img.shields.io/badge/partnership-MacSkua%20x%20SKADI-2E8B57?style=flat-square" alt="MacSkua x SKADI" />
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-555555?style=flat-square" alt="All Rights Reserved" />
 </p>
@@ -46,7 +46,7 @@
 <h3>⬇️ <a href="https://github.com/WStratos1101/SKADI/releases/latest">Download Latest (Releases)</a> · <a href="https://github.com/WStratos1101/SKADI/releases">All Releases</a> · <a href="https://github.com/WStratos1101/MacSkua/releases/latest">Bundled MacSkua</a></h3>
 
 <p>
-  Official standalone repository and release record of SKADI Assistant <code>v2.8.9</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
+  Official standalone repository and release record of SKADI Assistant <code>v2.8.10</code>, developed by Wstratos & Nguyen Gia Bao in partnership with <a href="https://github.com/WStratos1101/MacSkua">MacSkua</a>.
 </p>
 
 <p><em>Vietnamese guide first (<a href="#english">jump to Full English below</a>).</em></p>
@@ -72,23 +72,22 @@ Mở nhiều tài khoản phụ theo cách truyền thống buộc máy phải c
 ### Nâng cấp & Lịch sử phiên bản
 
 <details open>
-<summary>Nâng cấp nổi bật ở v2.8.9 (nhấn để thu gọn / mở rộng)</summary>
+<summary>Nâng cấp nổi bật ở v2.8.10 (nhấn để thu gọn / mở rộng)</summary>
 
 | Hạng mục | Chi tiết |
 | --- | --- |
-| Tương thích ngược ABI | Tách riêng `SkadiBackendRpcClient` nội bộ trong `MacSkua.Skadi.dll`, khắc phục dứt điểm lỗi văng app khi bấm `Add` tài khoản trên các bản MacSkua cũ hơn `v2.7.1` (cả Windows lẫn macOS). |
-| Sửa lỗi Raw-TCP | Sửa lỗi ghi đè nhầm CP khi đổi class (`UpdateClassRankLocked`) và giữ đúng trạng thái `intState = 2` của quái đang trong combat trong `ParseSarPacket` (tránh kẹt `Escherion`). Đạt `71/71` bài test tự động PASS. |
-| Ghi chú | NGB nói WStratos là "You are fking stupid" vì không check kỹ cái này. |
+| Tương thích IPC đa phiên bản | Tự nhận diện `HostSupportsIpcAuth` (`MacTabBackendHost.IpcTokenEnvVar`): giữ nguyên xác thực token trên MacSkua `v2.7.1+`, đồng thời tự bỏ qua handshake `auth` trên MacSkua `<= v2.7.0` để khắc phục dứt điểm lỗi `SKADI backend did not respond.` trên bản cũ (Windows & macOS). Đạt `72/72` bài test tự động PASS. |
 
 </details>
 
 <details>
-<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.9)</summary>
+<summary>Bảng lịch sử phát hành đầy đủ (v2.2.0 đến v2.8.10)</summary>
 
 Mốc phát hành đối chiếu từ [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) và [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | Phiên bản SKADI | Bản MacSkua đi kèm | Ngày phát hành | Điểm thay đổi chính |
 | --- | --- | --- | --- |
+| `v2.8.10` | `MacSkua v2.7.1` (tương thích `v2.5.x–v2.7.1`) | `2027-01-02` | Tự nhận diện `HostSupportsIpcAuth` giúp chạy thông suốt cả host `v2.7.1+` lẫn `<= v2.7.0` (sửa lỗi `SKADI backend did not respond.` trên Windows & macOS); `72/72` test PASS. |
 | `v2.8.9` | `MacSkua v2.7.1` (tương thích `v2.5.x–v2.7.1`) | `2027-01-02` | Tách `SkadiBackendRpcClient` độc lập khỏi host ABI (sửa crash khi bấm `Add` trên MacSkua cũ hơn `v2.7.1`); sửa ghi đè CP khi đổi class và giữ `intState = 2` trong `ParseSarPacket`; `71/71` test PASS. *(Note: NGB nói WStratos là "You are fking stupid" vì không check kỹ cái này.)* |
 | `v2.8.8` | `MacSkua v2.7.1` | `2027-01-02` | Fix bug. |
 | `v2.8.7` | `MacSkua v2.7.1` | `2027-01-01` | Fix bug `Scroll of Enrage` (SoE): tự rút nguyên liệu & Gold Voucher từ Bank trước, restock nhanh `>= 120` cuộn bằng Gold tại `/spellcraft` (Shop `693`, khóa cứng 0 AC); chống lặp `EnsureScroll` & chống đốt potion nhiều lần; tách quest Spellcraft khỏi `QuestSync` trong Ultra; đạt `64/64` bài test tự động PASS. |
@@ -147,23 +146,22 @@ Running multiple alt accounts through traditional Flash/Ruffle windows quickly s
 ### Upgrades & Version History
 
 <details open>
-<summary>Key upgrades in v2.8.9 (click to collapse / expand)</summary>
+<summary>Key upgrades in v2.8.10 (click to collapse / expand)</summary>
 
 | Area | Details |
 | --- | --- |
-| Host ABI Compatibility | Bundled a self-contained `SkadiBackendRpcClient` inside `MacSkua.Skadi.dll`, fixing the instant crash on `Add` account for MacSkua hosts older than `v2.7.1` (Windows & macOS). |
-| Raw-TCP Fixes | Fixed class-swap CP overwrite in `UpdateClassRankLocked` and preserved in-combat `intState = 2` in `ParseSarPacket` (fixes `Escherion` invulnerability stall); `71/71` automated tests PASS. |
-| Note | NGB told WStratos "You are fking stupid" for not checking this carefully. |
+| Cross-Version IPC Compatibility | Auto-detects `HostSupportsIpcAuth` (`MacTabBackendHost.IpcTokenEnvVar`): strictly enforces token authentication on MacSkua `v2.7.1+` while skipping the `auth` handshake on legacy `<= v2.7.0` hosts, fixing `SKADI backend did not respond.` on older Windows & macOS builds; `72/72` automated tests PASS. |
 
 </details>
 
 <details>
-<summary>Full release timeline (v2.2.0 to v2.8.9)</summary>
+<summary>Full release timeline (v2.2.0 to v2.8.10)</summary>
 
 Cross-referenced from [MacSkua Releases](https://github.com/WStratos1101/MacSkua/releases) and [SKADI Releases](https://github.com/WStratos1101/SKADI/releases) (UTC+7):
 
 | SKADI Version | Bundled MacSkua Release | Release Date | Highlights |
 | --- | --- | --- | --- |
+| `v2.8.10` | `MacSkua v2.7.1` (compatible `v2.5.x–v2.7.1`) | `2027-01-02` | Auto-detect `HostSupportsIpcAuth` for seamless compatibility with both `v2.7.1+` and `<= v2.7.0` hosts (fixes `SKADI backend did not respond.` on Windows & macOS); `72/72` tests PASS. |
 | `v2.8.9` | `MacSkua v2.7.1` (compatible `v2.5.x–v2.7.1`) | `2027-01-02` | Self-contained `SkadiBackendRpcClient` (fixes crash when adding accounts on hosts older than `v2.7.1`); fixed class-swap CP overwrite and `ParseSarPacket` combat state; `71/71` tests PASS. *(Note: NGB told WStratos "You are fking stupid" for not checking this carefully.)* |
 | `v2.8.8` | `MacSkua v2.7.1` | `2027-01-02` | Bug fixes. |
 | `v2.8.7` | `MacSkua v2.7.1` | `2027-01-01` | Fixed `Scroll of Enrage` (SoE) restock bugs: withdraws owned scrolls, inks, quills, and Gold Vouchers from Bank first, fast Gold restock to `>= 120` via `/spellcraft` Shop `693` (strict 0-AC guard); prevented `EnsureScroll` loops and duplicate potion usage; isolated Spellcraft quests from Ultra `QuestSync`; `64/64` automated tests PASS. |

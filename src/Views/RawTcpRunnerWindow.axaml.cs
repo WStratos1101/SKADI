@@ -70,6 +70,21 @@ public partial class RawTcpRunnerWindow : Window
     private readonly Func<string, string?>? _leaderClassProvider;
     private readonly Func<string?>? _firstTabServerProvider;
     private readonly SkadiSettings _settings;
+    private static readonly bool HostSupportsIpcAuth = DetectHostIpcAuthSupport();
+
+    private static bool DetectHostIpcAuthSupport()
+    {
+        try
+        {
+            Type? hostType = Type.GetType("Skua.App.Avalonia.Services.MacTabBackendHost, MacSkua", throwOnError: false);
+            return hostType?.GetField("IpcTokenEnvVar", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static) is not null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private readonly ObservableCollection<RawTcpSlotItem> _slots = new();
     private readonly object _logLock = new();
     private readonly StringBuilder _allLogBuffer = new();
@@ -2131,8 +2146,11 @@ public partial class RawTcpRunnerWindow : Window
             ? slotOv.CustomSkillPreset
             : _settings.DefaultSkillPreset;
         int port = AllocateFreePort();
-        string ipcToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-        Skua.Core.Utils.CredentialRedactor.RegisterSecret(ipcToken);
+        string ipcToken = HostSupportsIpcAuth
+            ? Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+            : string.Empty;
+        if (!string.IsNullOrEmpty(ipcToken))
+            Skua.Core.Utils.CredentialRedactor.RegisterSecret(ipcToken);
         bool unexpectedExit = false;
 
         slot.RunCts = new CancellationTokenSource();
@@ -2158,7 +2176,7 @@ public partial class RawTcpRunnerWindow : Window
                 CreateNoWindow = true,
                 WorkingDirectory = Path.GetDirectoryName(exePath) ?? AppContext.BaseDirectory
             };
-            if (exePath.EndsWith("dotnet", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Path.GetFileNameWithoutExtension(exePath), "dotnet", StringComparison.OrdinalIgnoreCase))
                 psi.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "MacSkua.dll"));
             psi.ArgumentList.Add("--mac-tab");
             psi.ArgumentList.Add("--raw-tcp");
@@ -2167,7 +2185,8 @@ public partial class RawTcpRunnerWindow : Window
             psi.ArgumentList.Add("--host-pid");
             psi.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             psi.Environment["DOTNET_GCConserveMemory"] = "5";
-            psi.Environment["MACSKUA_TAB_IPC_TOKEN"] = ipcToken;
+            if (!string.IsNullOrEmpty(ipcToken))
+                psi.Environment["MACSKUA_TAB_IPC_TOKEN"] = ipcToken;
 
             Process? proc = Process.Start(psi);
             if (proc is null)
