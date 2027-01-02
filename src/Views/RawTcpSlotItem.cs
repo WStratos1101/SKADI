@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Material.Icons;
 using MacSkua.Skadi.Models;
 using MacSkua.Skadi.Services;
-using Skua.App.Avalonia.Services;
 using System;
 using System.Text;
 using System.Threading;
@@ -48,7 +47,7 @@ public partial class RawTcpSlotItem : ObservableObject
     public CancellationTokenSource? RunCts { get; set; }
     public System.Diagnostics.Process? BackendProcess { get; set; }
 #if !IS_WINDOWS
-    internal PersistentBackendClient RpcClient { get; } = new();
+    internal SkadiBackendRpcClient RpcClient { get; } = new();
 #endif
     public int BackendPort { get; set; }
     public string IpcToken { get; set; } = string.Empty;

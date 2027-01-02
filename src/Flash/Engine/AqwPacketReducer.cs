@@ -518,6 +518,7 @@ internal sealed class AqwPacketReducer
                 _state.HouseSlots = data["iHouseSlots"]?.Value<int>() ?? _state.HouseSlots;
                 _state.UpgDays = data["iUpgDays"]?.Value<int>() ?? _state.UpgDays;
                 _state.AccessLevel = data["intAccessLevel"]?.Value<int>() ?? _state.AccessLevel;
+                _state.ClassName = data["strClassName"]?.Value<string>() ?? _state.ClassName;
                 if (data["iCP"] is not null)
                 {
                     _state.TotalCp = data["iCP"]!.Value<int>();
@@ -529,7 +530,6 @@ internal sealed class AqwPacketReducer
                     _state.CpToRank = data["iCPToRank"]?.Value<int>() ?? _state.CpToRank;
                     _state.ClassRank = data["iRank"]?.Value<int>() ?? _state.ClassRank;
                 }
-                _state.ClassName = data["strClassName"]?.Value<string>() ?? _state.ClassName;
                 _state.GuildName = data["guild"]?["Name"]?.Value<string>() ?? _state.GuildName;
                 _state.StrQuests = AqwStateStore.BuildCombinedQuestString(data, _state.StrQuests);
                 _state.Ia0 = data["ia0"]?.Value<long>() ?? _state.Ia0;
@@ -1311,7 +1311,7 @@ internal sealed class AqwPacketReducer
                 {
                     int newHp = Math.Max(0, act["hp"]!.Value<int>());
                     mon["intHP"] = newHp;
-                    mon["intState"] = newHp > 0 ? 1 : 0;
+                    mon["intState"] = newHp > 0 ? 2 : 0;
                 }
                 else if (act["dmg"] is not null)
                 {
@@ -1319,8 +1319,7 @@ internal sealed class AqwPacketReducer
                     int dmg = act["dmg"]!.Value<int>();
                     int newHp = Math.Max(0, curHp - dmg);
                     mon["intHP"] = newHp;
-                    if (newHp == 0)
-                        mon["intState"] = 0;
+                    mon["intState"] = newHp > 0 ? 2 : 0;
                 }
             }
         }

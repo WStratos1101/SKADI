@@ -12,7 +12,6 @@ using Material.Icons;
 using MacSkua.Skadi.Flash.Protocol;
 using MacSkua.Skadi.Models;
 using MacSkua.Skadi.Services;
-using Skua.App.Avalonia.Services;
 using Skua.Core.Interfaces;
 using Skua.Core.Models;
 using System;

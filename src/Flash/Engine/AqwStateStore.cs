@@ -438,7 +438,15 @@ internal sealed class AqwStateStore
                 sk["isOK"] = rank >= GetRequiredClassRankForSkillSlot(i);
         }
 
-        JObject? eqClass = Inventory.Values.FirstOrDefault(i =>
+        JObject? eqClass = null;
+        if (!string.IsNullOrWhiteSpace(ClassName))
+        {
+            eqClass = Inventory.Values.FirstOrDefault(i =>
+                (string.Equals(i["sES"]?.Value<string>(), "ar", StringComparison.OrdinalIgnoreCase) ||
+                 IsClassItem(i)) &&
+                string.Equals(i["sName"]?.Value<string>(), ClassName, StringComparison.OrdinalIgnoreCase));
+        }
+        eqClass ??= Inventory.Values.FirstOrDefault(i =>
             (i["bEquip"]?.Value<int>() == 1 || i["bEquip"]?.Value<bool>() == true) &&
             (string.Equals(i["sES"]?.Value<string>(), "ar", StringComparison.OrdinalIgnoreCase) ||
              IsClassItem(i)));
